@@ -50,7 +50,7 @@ export const NAV: NavItem[] = [
   { href: "/jobs", label: "Discover", icon: "briefcase", match: ["/jobs"] },
   { href: "/applications", label: "Applications", icon: "board", match: ["/applications", "/apply"], tabs: [{ href: "/applications", label: "Pipeline" }, { href: "/apply", label: "Ready to Apply" }] },
   { href: "/companies", label: "Companies", icon: "building", match: ["/companies"] },
-  { href: "/network", label: "Network", icon: "people", match: ["/network", "/contacts"], tabs: [{ href: "/network", label: "People" }, { href: "/contacts", label: "Contacts & Import" }] },
+  { href: "/network", label: "Network", icon: "people", match: ["/network", "/contacts"] },
   { href: "/reports", label: "Analytics", icon: "chart", match: ["/reports"] },
 ];
 

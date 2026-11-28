@@ -10,7 +10,7 @@ type Saved = { id: string; name: string; query: string };
  * Discover's views: the main ones as tabs, everything else (more rankings, screened-out lists, her own saved views)
  * in one menu. Replaces the row of category pills and the separate "Saved filters" line.
  */
-export default function DiscoverViews({ tabs, more, screened, current }: { tabs: View[]; more: View[]; screened: View[]; current: string }) {
+export default function ViewsMenu({ tabs, more = [], screened = [], current, page = "jobs" }: { tabs: View[]; more?: View[]; screened?: View[]; current: string; page?: string }) {
   const [open, setOpen] = useState<{ top: number; left: number } | null>(null);
   const btn = useRef<HTMLButtonElement>(null);
   const [saved, setSaved] = useState<Saved[]>([]);
@@ -20,8 +20,8 @@ export default function DiscoverViews({ tabs, more, screened, current }: { tabs:
   const sp = useSearchParams();
   const path = usePathname();
   const r = useRouter();
-  const load = () => fetch("/api/saved-filters?page=jobs").then((x) => x.json()).then((x) => setSaved(x.items || [])).catch(() => {});
-  useEffect(() => { load(); }, []);
+  const load = () => fetch(`/api/saved-filters?page=${page}`).then((x) => x.json()).then((x) => setSaved(x.items || [])).catch(() => {});
+  useEffect(() => { load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!open) return;
     const close = (e: Event) => { if (e instanceof KeyboardEvent ? e.key === "Escape" : e.type !== "mousedown" || !box.current?.contains(e.target as Node)) setOpen(null); };
@@ -34,7 +34,7 @@ export default function DiscoverViews({ tabs, more, screened, current }: { tabs:
   const inMenu = [...more, ...screened].find((v) => v.key === current);
   async function save() {
     if (!name.trim()) return;
-    await fetch("/api/saved-filters", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ page: "jobs", name: name.trim(), query }) });
+    await fetch("/api/saved-filters", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ page, name: name.trim(), query }) });
     setName(""); setNaming(false); load();
   }
   async function del(id: string) { await fetch(`/api/saved-filters?id=${id}`, { method: "DELETE" }); load(); }
@@ -44,11 +44,11 @@ export default function DiscoverViews({ tabs, more, screened, current }: { tabs:
     <div className="flex flex-wrap items-center gap-1 rounded-card bg-white/10 p-1 ring-1 ring-white/20" role="tablist" aria-label="Views">
       {tabs.map((v) => <Link key={v.key} role="tab" aria-selected={current === v.key && !mine} href={v.href} title={v.hint} className={tab(current === v.key && !mine)}>{v.label}</Link>)}
       <div ref={box}>
-        <button ref={btn} onClick={() => { if (open) return setOpen(null); const b = btn.current!.getBoundingClientRect(); setOpen({ top: b.bottom + 4, left: Math.max(8, Math.min(b.left, window.innerWidth - 296)) }); }} aria-expanded={!!open} aria-haspopup="menu" className={tab(!!inMenu || !!mine)}>{mine ? mine.name : inMenu ? inMenu.label : "More views"} <span aria-hidden className="ml-1">▾</span></button>
+        <button ref={btn} onClick={() => { if (open) return setOpen(null); const b = btn.current!.getBoundingClientRect(); setOpen({ top: b.bottom + 4, left: Math.max(8, Math.min(b.left, window.innerWidth - 296)) }); }} aria-expanded={!!open} aria-haspopup="menu" className={tab(!!inMenu || !!mine)}>{mine ? mine.name : inMenu ? inMenu.label : more.length || screened.length ? "More views" : "Saved views"} <span aria-hidden className="ml-1">▾</span></button>
         {open && (
           <div role="menu" style={{ position: "fixed", top: open.top, left: open.left }} className="z-50 max-h-[70vh] w-72 overflow-y-auto rounded-card border border-ink-line bg-white p-1 text-ink shadow-lg">
-            <Group title="Rankings">{more.map((v) => <Link key={v.key} role="menuitem" href={v.href} title={v.hint} onClick={() => setOpen(null)} className={row(current === v.key)}>{v.label}</Link>)}</Group>
-            <Group title="Screened out and history">{screened.map((v) => <Link key={v.key} role="menuitem" href={v.href} title={v.hint} onClick={() => setOpen(null)} className={row(current === v.key)}>{v.label}</Link>)}</Group>
+            {more.length > 0 && <Group title="Rankings">{more.map((v) => <Link key={v.key} role="menuitem" href={v.href} title={v.hint} onClick={() => setOpen(null)} className={row(current === v.key)}>{v.label}</Link>)}</Group>}
+            {screened.length > 0 && <Group title="Screened out and history">{screened.map((v) => <Link key={v.key} role="menuitem" href={v.href} title={v.hint} onClick={() => setOpen(null)} className={row(current === v.key)}>{v.label}</Link>)}</Group>}
             <Group title="Your saved views">
               {saved.map((s) => (
                 <div key={s.id} className="flex items-center">

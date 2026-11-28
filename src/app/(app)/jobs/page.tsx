@@ -5,7 +5,7 @@ import AutoRefresh from "@/components/AutoRefresh";
 import { activeRun, nextScheduledRefresh } from "@/lib/ingest/run";
 import { ago, titleCase } from "@/lib/format";
 import JobsTable from "@/components/JobsTable";
-import DiscoverViews from "@/components/DiscoverViews";
+import ViewsMenu from "@/components/ViewsMenu";
 import JobDrawer from "@/components/JobDrawer";
 import { capApplies, jobOrder, jobWhere, RANKINGS, type JobParams } from "@/lib/jobFilters";
 import { companyCap, PER_COMPANY, withinCap } from "@/lib/companyCap";
@@ -52,7 +52,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
   return (
     <>
       <PageHeader title="Discover" sub={`${total.toLocaleString()} ${p.status === "CLOSED" ? "closed" : "open"} roles`} actions={<>{!health && <FeedStatus run={lastRun} active={active} />}<Link href="/jobs/new" className="btn-ghost">+ Add a company or job</Link></>}>
-        <DiscoverViews current={current}
+        <ViewsMenu current={current}
           tabs={[{ key: "feed", label: "Your Feed", href: "/jobs", hint: "Newest postings first, up to 3 per company" }, ...TAB_VIEWS.map((k) => ({ key: k, label: titleCase(RANKINGS[k].short), href: `/jobs?view=${k}`, hint: RANKINGS[k].label }))]}
           more={MENU_VIEWS.map((k) => ({ key: k, label: RANKINGS[k].label, href: `/jobs?view=${k}` }))}
           screened={[

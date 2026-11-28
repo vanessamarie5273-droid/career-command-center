@@ -4,7 +4,7 @@ import { PageHeader, Card, Empty } from "@/components/ui";
 import { ContactImport, NewContact } from "@/components/ContactWidgets";
 import { date } from "@/lib/format";
 
-export const metadata = { title: "Network & Contacts" };
+export const metadata = { title: "Contacts" };
 
 export default async function Contacts({ searchParams }: { searchParams: Promise<{ q?: string; targets?: string }> }) {
   const p = await searchParams;
@@ -17,11 +17,11 @@ export default async function Contacts({ searchParams }: { searchParams: Promise
   ]);
   return (
     <>
-      <PageHeader title="Contacts & Import" sub={`${total} contacts · ${atTargets} at target companies.`} />
+      <PageHeader title="Contacts" icon="people" sub={`${total} contacts · ${atTargets} at target companies`} actions={<Link href="/network" className="btn-ghost">← Network</Link>} />
       <div className="grid lg:grid-cols-3 gap-4 mb-4">
-        <Card title="Import LinkedIn connections"><ContactImport /></Card>
-        <Card title="Add a contact"><NewContact companies={companies} /></Card>
-        <Card title="Outreach follow-ups due">{dueTouches.length ? <ul className="text-sm space-y-1">{dueTouches.map((t) => <li key={t.id}><Link className="link" href={`/contacts/${t.contactId}`}>{t.contact.firstName} {t.contact.lastName}</Link> · {t.channel} · due {date(t.followUpAt)}</li>)}</ul> : <p className="text-sm text-slate-500">No outreach follow-ups due.</p>}</Card>
+        <div id="import"><Card title="Import LinkedIn connections"><ContactImport /></Card></div>
+        <div id="add"><Card title="Add a contact"><NewContact companies={companies} /></Card></div>
+        <div id="follow-ups"><Card title="Outreach follow-ups due">{dueTouches.length ? <ul className="text-sm space-y-1">{dueTouches.map((t) => <li key={t.id}><Link className="link" href={`/contacts/${t.contactId}`}>{t.contact.firstName} {t.contact.lastName}</Link> · {t.channel} · due {date(t.followUpAt)}</li>)}</ul> : <p className="text-sm text-slate-500">No outreach follow-ups due.</p>}</Card></div>
       </div>
       <Card title="LinkedIn: what this app can and cannot do">
         <ul className="text-[13px] text-slate-600 list-disc ml-4 space-y-1">
