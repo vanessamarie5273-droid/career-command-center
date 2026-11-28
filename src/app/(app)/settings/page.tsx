@@ -56,8 +56,8 @@ export default async function Settings({ searchParams }: { searchParams: Promise
       <PageHeader title="Settings & Integrations" />
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 mb-3">
         <Card title="Integration health" className="lg:col-span-2">
-          <div className="overflow-x-auto"><table className="tbl"><thead><tr><th>Integration</th><th>Status</th><th>Detail</th><th>Required action</th></tr></thead>
-            <tbody>{integrations.map((i) => <tr key={i.name}><td className="font-medium">{i.name}</td><td className="whitespace-nowrap"><StatusDot status={i.status} /> {i.status.replace("_", " ")}</td><td className="text-[13px] text-slate-600">{i.detail}</td><td className="text-[13px]">{i.action ?? "—"}</td></tr>)}</tbody>
+          <div className="overflow-x-auto"><table className="tbl"><thead><tr><th>Integration</th><th>Status</th><th className="hidden xl:table-cell">Detail</th><th>To do</th></tr></thead>
+            <tbody>{integrations.map((i) => <tr key={i.name}><td className="font-medium [overflow-wrap:anywhere]">{i.name}</td><td><StatusDot status={i.status} /> {i.status.replace("_", " ")}</td><td className="hidden text-[13px] text-slate-600 xl:table-cell">{i.detail}</td><td className="text-[13px] [overflow-wrap:anywhere]">{i.action ?? "—"}<span className="mt-1 block text-ink-3 xl:hidden">{i.detail}</span></td></tr>)}</tbody>
           </table></div>
         </Card>
         <div className="space-y-3">

@@ -34,15 +34,15 @@ export default async function Contacts({ searchParams }: { searchParams: Promise
       <form className="my-3 flex gap-2" action="/contacts"><input name="q" defaultValue={p.q} className="input max-w-sm" placeholder="Search name, company, title" /><label className="text-sm flex items-center gap-1"><input type="checkbox" name="targets" value="1" defaultChecked={p.targets === "1"} />At target companies</label><button className="btn-primary">Search</button></form>
       {contacts.length === 0 ? <Empty>No contacts yet.</Empty> : (
         <div className="card overflow-x-auto"><table className="tbl">
-          <thead><tr><th>Name</th><th>Title</th><th>Company</th><th>Degree</th><th>Role</th><th>Last outreach</th><th></th></tr></thead>
+          <thead><tr><th>Name</th><th className="hidden md:table-cell">Title</th><th>Company</th><th className="hidden lg:table-cell">Degree</th><th className="hidden lg:table-cell">Role</th><th className="hidden xl:table-cell">Last outreach</th><th className="hidden sm:table-cell"></th></tr></thead>
           <tbody>{contacts.map((c) => (
             <tr key={c.id}>
               <td><Link className="font-medium hover:underline" href={`/contacts/${c.id}`}>{c.firstName} {c.lastName}</Link></td>
-              <td className="text-[13px]">{c.title}</td>
+              <td className="hidden text-[13px] md:table-cell">{c.title}</td>
               <td className="text-[13px]">{c.company ? <Link className="link" href={`/companies/${c.company.id}`}>{c.company.name}</Link> : c.companyName}</td>
-              <td className="text-[13px]">{c.degree ?? "—"}</td><td className="text-[13px]">{c.role ?? "—"}</td>
-              <td className="text-[13px]">{c.touches[0] ? `${c.touches[0].channel} ${date(c.touches[0].sentAt)}${c.touches[0].replied ? " · replied" : ""}` : "—"}</td>
-              <td>{c.linkedinUrl && <a className="link text-[13px]" href={c.linkedinUrl} target="_blank" rel="noopener noreferrer">LinkedIn ↗</a>}</td>
+              <td className="hidden text-[13px] lg:table-cell">{c.degree ?? "—"}</td><td className="hidden text-[13px] lg:table-cell">{c.role ?? "—"}</td>
+              <td className="hidden text-[13px] xl:table-cell">{c.touches[0] ? `${c.touches[0].channel} ${date(c.touches[0].sentAt)}${c.touches[0].replied ? " · replied" : ""}` : "—"}</td>
+              <td className="hidden sm:table-cell">{c.linkedinUrl && <a className="link text-[13px]" href={c.linkedinUrl} target="_blank" rel="noopener noreferrer">LinkedIn ↗</a>}</td>
             </tr>
           ))}</tbody>
         </table></div>
