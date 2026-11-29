@@ -70,7 +70,7 @@ export default async function ApplicationDrawer({ id, closeHref }: { id: string;
             </div>
           </Block>
 
-          <Block title="People" action={<Link href={`/network?company=${a.company.id}`} className="link text-[13px]">Everyone at {a.company.name} →</Link>}>
+          <Block title="People" action={<Link href={`/network?company=co-${a.company.id}`} className="link text-[13px]">Everyone at {a.company.name} →</Link>}>
             <dl className="grid grid-cols-[130px_1fr] gap-y-1.5 text-[14px]">
               <dt className="text-ink-3">Recruiter</dt><dd>{a.recruiterName || "Not recorded"}</dd>
               <dt className="text-ink-3">Hiring manager</dt><dd>{a.hiringManagerName || "Not recorded"}</dd>
