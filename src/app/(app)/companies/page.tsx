@@ -53,7 +53,7 @@ export default async function Companies({ searchParams }: { searchParams: Promis
         ]} />
       </PageHeader>
 
-      <form action="/companies" className="card mb-3 p-3">
+      <form action="/companies" className="card mb-3 bg-[#efe9ff] p-3">
         {p.openings && <input type="hidden" name="openings" value={p.openings} />}
         <div className="flex flex-wrap items-center gap-2">
           <input name="q" defaultValue={p.q} className="input min-w-[200px] flex-[2_1_260px]" placeholder="Search name, product or description" aria-label="Search name, product or description" />

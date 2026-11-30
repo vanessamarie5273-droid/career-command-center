@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { prisma } from "@/lib/db";
 import { agenda, applicationSearch, feed, pipelineDashboard, QUIET_DAYS, SEARCH_BY, type AgendaItem, type FeedItem, type SearchBy } from "@/lib/pipeline";
-import { Card, Empty, Logo, Icon, Section, StagePill, type IconName } from "@/components/ui";
+import { Card, Empty, Logo, Icon, StagePill, type IconName } from "@/components/ui";
 import ApplicationSearch from "@/components/ApplicationSearch";
 import Gem from "@/components/Gem";
 import ApplicationsTable from "@/components/ApplicationsTable";
@@ -68,11 +68,23 @@ export default async function CommandCenter({ searchParams }: { searchParams: Pr
         </Card>
       )}
 
-      <div className="mb-6 grid grid-cols-1 items-start gap-6 xl:grid-cols-12">
+      {v && (
+        <Card title="From Today's Briefing" sub={b ? `Generated ${dateTime(b.generatedAt)}. Open any box to see the list.` : undefined} icon="news" className="mb-6" action={briefing && <Link href={`/briefing?id=${briefing.id}`} className="link text-[13px]">Full briefing and past days →</Link>}>
+          <div className="grid items-start gap-3 lg:grid-cols-2 2xl:grid-cols-4">
+            <BMore icon="clock" tone="amber" title="Waiting on a Reply" count={v.progress.waiting.length}>{v.progress.waiting.length ? v.progress.waiting.map((x, i) => <ProgressRow key={i} p={x} />) : <None />}</BMore>
+            <BMore icon="send" tone="sky" title="Suggested Follow-Up Messages" count={v.followUps.length}><FollowUpList items={v.followUps} /></BMore>
+            <BMore icon="people" tone="gold" title="People to Contact" count={v.people.length}><PeopleList items={v.people} /></BMore>
+            <BMore icon="trend" tone="emerald" title="What's Working" count={v.working.patterns.length || undefined}><WorkingPanel w={v.working} /></BMore>
+          </div>
+        </Card>
+      )}
+
+      {/* The right column stretches to the Priorities height and its last card fills it, so no bare page shows below. */}
+      <div className="mb-6 grid grid-cols-1 gap-6 xl:grid-cols-12">
         <Card title={<Count n={ranked.length + todo.nudges.length}>Priorities</Count>} sub="Ranked by urgency. Check one off when it's done." icon="flame" tone="gold" className="xl:col-span-7">
           <Priorities items={ranked} nudges={todo.nudges} />
         </Card>
-        <div className="flex flex-col gap-6 xl:col-span-5">
+        <div className="flex flex-col gap-6 xl:col-span-5 [&>*:last-child]:flex-1">
           <Card title={<Count n={interviews.length}>Upcoming Interviews</Count>} icon="calendar" tone="violet">
             {interviews.length ? <ul className="space-y-1">{interviews.map((x) => <InterviewRow key={x.id} x={x} prep={x.appId ? prep.get(x.appId) : undefined} />)}</ul> : <AllClear>No interviews on the calendar.</AllClear>}
           </Card>
@@ -105,16 +117,6 @@ export default async function CommandCenter({ searchParams }: { searchParams: Pr
         </Card>
       </div>
 
-      {v && (
-        <Section title="More from Today's Briefing" sub={b ? `Generated ${dateTime(b.generatedAt)}` : undefined} action={briefing && <Link href={`/briefing?id=${briefing.id}`} className="link text-[13px]">Full briefing and past days →</Link>}>
-          <div className="grid items-start gap-4 lg:grid-cols-2 2xl:grid-cols-4">
-            <BMore icon="clock" title="Waiting on a Reply" count={v.progress.waiting.length}>{v.progress.waiting.length ? v.progress.waiting.map((x, i) => <ProgressRow key={i} p={x} />) : <None />}</BMore>
-            <BMore icon="send" title="Suggested Follow-Up Messages" count={v.followUps.length}><FollowUpList items={v.followUps} /></BMore>
-            <BMore icon="people" title="People to Contact" count={v.people.length}><PeopleList items={v.people} /></BMore>
-            <BMore icon="trend" title="What's Working" count={v.working.patterns.length || undefined}><WorkingPanel w={v.working} /></BMore>
-          </div>
-        </Section>
-      )}
     </>
   );
 }

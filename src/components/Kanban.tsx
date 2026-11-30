@@ -4,7 +4,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import Logo from "./Logo";
 import { dropStage, LANE_CAP, subStage, type StageGroup } from "@/lib/stageGroups";
-import { LANE_FILL } from "@/lib/stageColors";
+import { LANE_FILL, LANE_TINT } from "@/lib/stageColors";
 
 export type BoardCard = {
   id: string; title: string; stage: string; company: string; logo: string | null; score: number | null; nextAction: string | null; due: string | null;
@@ -47,21 +47,22 @@ export default function Kanban({ groups, cards, options, menus = false }: { grou
   return (
     <>
       {error && <p role="alert" className="mb-3 rounded-ctl bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:flex xl:items-start">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:flex xl:items-stretch">
         {groups.map((g) => {
           const col = items.filter((c) => g.stages.includes(c.stage));
           const shown = open.has(g.key) ? col : col.slice(0, LANE_CAP);
           const empty = !col.length;
           const target = over === g.key;
+          const tint = LANE_TINT[g.key] ?? LANE_TINT.applied;
           return (
             <section key={g.key} aria-label={`${g.label}, ${col.length}`}
               onDragOver={(e) => { e.preventDefault(); if (over !== g.key) setOver(g.key); }} onDragLeave={() => setOver(null)} onDrop={() => dragged && move(dropStage(g, dragged.stage))}
-              className={`min-w-0 overflow-hidden rounded-card border bg-brand-50/70 transition ${target ? "border-brand-500 bg-brand-100/70" : "border-[#ddd4ff]"} xl:min-w-0 xl:flex-1 xl:basis-0`}>
+              className={`min-w-0 overflow-hidden rounded-card border transition ${tint.body} ${target ? "!border-brand-500 ring-2 ring-brand-500/40" : ""} xl:min-w-0 xl:flex-1 xl:basis-0`}>
               <header title={g.hint} className={`flex min-h-[52px] items-center justify-between gap-2 px-3 py-2 text-white ${LANE_FILL[g.key] ?? LANE_FILL.applied}`}>
                 <h2 className="text-[14px] font-semibold leading-tight text-white">{g.label}</h2>
                 <span className="shrink-0 rounded-full bg-white/25 px-2 py-0.5 text-[12px] font-semibold tabular-nums text-white">{col.length}</span>
               </header>
-              {empty ? <p className="px-3 py-4 text-center text-[13px] text-ink-3">{drag ? "Drop here" : "None right now"}</p> : (
+              {empty ? <p className="px-3 py-4 text-center text-[13px] font-medium text-ink-2">{drag ? "Drop here" : "None right now"}</p> : (
                 <ol className="space-y-2 p-2">
                   {shown.map((c) => {
                     const overdue = !!c.due && now > 0 && new Date(c.due).getTime() < now;
@@ -70,7 +71,7 @@ export default function Kanban({ groups, cards, options, menus = false }: { grou
                     const quiet = now ? days(c.lastActivity, now) : null;
                     return (
                       <li key={c.id} draggable onDragStart={() => setDrag(c.id)} onDragEnd={() => { setDrag(null); setOver(null); }}
-                        className={`cursor-grab rounded-ctl border bg-white p-3 transition hover:border-brand-300 active:cursor-grabbing ${drag === c.id ? "opacity-50" : ""} border-ink-line`}>
+                        className={`cursor-grab rounded-ctl border p-3 shadow-[0_1px_2px_rgba(26,20,70,0.06)] transition hover:border-brand-400 active:cursor-grabbing ${tint.card} ${drag === c.id ? "opacity-50" : ""}`}>
                         <Link href={cardHref(c.id)} scroll={false} className="block text-[14px] font-semibold leading-snug text-ink hover:text-brand-700 hover:underline">{c.title}</Link>
                         <div className="mt-1 flex items-center gap-1.5 text-[13px] text-ink-3">
                           <Logo src={c.logo} name={c.company} size={18} />

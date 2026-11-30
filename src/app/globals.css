@@ -6,7 +6,7 @@
    primary calls to action and the selected item. Everything else sits on white or light lavender. */
 :root {
   --brand: #5D36FF; --brand-900: #2b17a6; --accent: #A100C2; --magenta: #D522BF;
-  --canvas: #f6f4ff; --line: #e6e1f7; --tint: #f3f0ff;
+  --canvas: #ede7fd; --line: #e6e1f7; --tint: #f3f0ff;
   --ink: #1a1446; --ink-2: #45406b; --ink-3: #5f5b82;
   --gradient: linear-gradient(120deg, #4a26ef 0%, #5D36FF 40%, #8a12d6 80%, #A100C2 100%);
   /* Kept for older inline styles. */
@@ -20,7 +20,7 @@ input[type="range"], input[type="checkbox"], input[type="radio"] { accent-color:
   .sidebar { background: linear-gradient(180deg, #3d1fd6 0%, #6a2be8 35%, #8f14cf 70%, #A100C2 100%); }
 
   /* Cards: white, one hairline border, 12px corners, almost no shadow. */
-  .card { @apply rounded-card border border-ink-line bg-white shadow-[0_1px_2px_rgba(26,20,70,0.04)]; }
+  .card { @apply rounded-card border border-[#ddd4fa] bg-[#fbf9ff] shadow-[0_1px_3px_rgba(26,20,70,0.06)]; }
   .card-h { @apply flex min-h-[56px] flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-t-card border-b border-ink-line px-5 py-3; }
   .card-dark .card-h { @apply border-white/15; }
   .card-t { @apply truncate text-[18px] font-semibold tracking-tight text-ink; }
@@ -64,7 +64,8 @@ input[type="range"], input[type="checkbox"], input[type="radio"] { accent-color:
   .tbl th a { @apply text-white; }
   .tbl td { @apply border-b border-ink-line px-3 py-3 align-top; }
   .tbl tbody tr:last-child td { @apply border-b-0; }
-  .tbl tbody tr:nth-child(even) td { @apply bg-[#f8f6ff]; }
+  .tbl tbody td { @apply bg-white; }
+  .tbl tbody tr:nth-child(even) td { @apply bg-[#f4f0ff]; }
   .tbl tr:hover td { @apply bg-brand-50; }
 
   .chip { @apply inline-flex items-center whitespace-nowrap rounded-full px-2 py-0.5 text-[12px] font-semibold; }

@@ -27,8 +27,10 @@ export default async function ApplyPage() {
         {rows.length === 0 ? <Empty>Nothing saved yet. In <Link className="link" href="/jobs">Discover Jobs</Link>, click Save on a role you want to apply to and it moves here.</Empty> : rows.map(({ app, j }) => {
           const kit = j.kits[0];
           const issues = kit ? Object.values(kit.checks as KitChecks).flat().length : 0;
+          // Colour says where each role stands: violet needs a kit, amber has checks to review, green is ready to send.
+          const tint = !kit ? "border-l-brand-500 bg-[#e6deff]" : issues ? "border-l-amber-400 bg-[#ffecc7]" : "border-l-emerald-500 bg-[#d6f2e3]";
           return (
-            <section key={j.id} className="card p-4">
+            <section key={j.id} className={`card border-l-[6px] p-4 ${tint}`}>
               <div className="flex flex-wrap items-start gap-3">
                 <Logo src={j.company.logoUrl} name={j.company.name} size={36} />
                 <div className="flex-1 min-w-[220px]">

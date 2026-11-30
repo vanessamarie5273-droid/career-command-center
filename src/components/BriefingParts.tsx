@@ -1,7 +1,7 @@
 // Pieces of the daily briefing, shared by the Command Center (today) and the Briefing history page (redesign, Nov 28).
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { Logo, ScoreBadge, Icon, type IconName } from "@/components/ui";
+import { Logo, ScoreBadge, Icon, IconChip, toneFill, type IconName, type Tone } from "@/components/ui";
 import { ago, titleCase } from "@/lib/format";
 import type { Opportunity } from "@/lib/briefing";
 
@@ -61,15 +61,16 @@ export function Line({ label, tone, children }: { label: string; tone: string; c
 export function Chip({ tone, children }: { tone: string; children: ReactNode }) {
   return <span className={`rounded-md px-1.5 py-0.5 text-[12.5px] font-medium ring-1 ${tone}`}>{children}</span>;
 }
-export function More({ icon, title, count, children }: { icon: IconName; title: string; count?: number | string; children: ReactNode }) {
+export function More({ icon, title, count, tone = "navy", children }: { icon: IconName; title: string; count?: number | string; tone?: Tone; children: ReactNode }) {
+  const f = toneFill(tone);
   return (
     <details className="card group overflow-hidden [&_summary::-webkit-details-marker]:hidden">
-      <summary className="flex min-h-[52px] cursor-pointer list-none items-center gap-2.5 px-4 py-3 text-[15px] font-semibold text-ink hover:bg-brand-50">
-        <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-brand-100 text-brand-700"><Icon name={icon} size={15} /></span>{titleCase(title)}
-        {count != null && <span className="rounded-full bg-brand-100 px-2 py-0.5 text-[13px] font-semibold tabular-nums text-brand-800">{count}</span>}
-        <span className="ml-auto text-lg leading-none text-ink-3 transition group-open:rotate-90">›</span>
+      <summary className={`flex min-h-[56px] cursor-pointer list-none items-center gap-2.5 px-4 py-3 text-[15px] font-semibold text-ink transition hover:brightness-[0.97] group-open:border-b ${f.head}`}>
+        <IconChip icon={icon} tone={tone} size={30} solid />{titleCase(title)}
+        {count != null && <span className="rounded-full bg-white/80 px-2 py-0.5 text-[13px] font-bold tabular-nums text-ink shadow-sm">{count}</span>}
+        <span className="ml-auto text-lg leading-none text-ink-2 transition group-open:rotate-90">›</span>
       </summary>
-      <div className="max-h-[28rem] overflow-y-auto px-4 py-2">{children}</div>
+      <div className={`max-h-[28rem] overflow-y-auto px-4 py-2 ${f.body}`}>{children}</div>
     </details>
   );
 }
