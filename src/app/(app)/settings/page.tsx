@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
-import { PageHeader, Card, StatusDot } from "@/components/ui";
+import { PageHeader, Card, StatusDot, StatusPill } from "@/components/ui";
 import AutoField from "@/components/AutoField";
 import { RestoreForm, PasswordForm, RescoreButton } from "@/components/SettingsWidgets";
 import { PROFILE } from "@/lib/profile";
@@ -51,17 +51,30 @@ export default async function Settings({ searchParams }: { searchParams: Promise
     { name: "LinkedIn", status: st("linkedin")?.status === "connected" ? "connected" : "degraded", detail: st("linkedin")?.status === "connected" ? st("linkedin")!.detail : "Limited by LinkedIn's API policy: connections via official CSV export; profile and company links open in your browser", action: "Import Connections.csv in Network & Contacts" },
     { name: "Mobile notifications", status: "not_configured", detail: "Install the site to your phone's home screen; email alerts reach your phone today", action: null },
   ];
+  const okCount = integrations.filter((i) => i.status === "connected").length;
   return (
     <>
       <PageHeader title="Settings & Integrations" />
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 mb-3">
-        <Card title="Integration health" className="lg:col-span-2">
-          <div className="overflow-x-auto"><table className="tbl"><thead><tr><th>Integration</th><th>Status</th><th>Detail</th><th>Required action</th></tr></thead>
-            <tbody>{integrations.map((i) => <tr key={i.name}><td className="font-medium">{i.name}</td><td className="whitespace-nowrap"><StatusDot status={i.status} /> {i.status.replace("_", " ")}</td><td className="text-[13px] text-slate-600">{i.detail}</td><td className="text-[13px]">{i.action ?? "—"}</td></tr>)}</tbody>
+      <ul className="mb-4 grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-6">
+        {([
+          ["Integrations connected", `${okCount} of ${integrations.length}`, "#integrations", "bg-gradient-to-br from-[#4a26ef] to-[#5D36FF]"],
+          ["Need your attention", String(integrations.length - okCount), "#integrations", integrations.length - okCount ? "bg-gradient-to-br from-amber-500 to-amber-400" : "bg-gradient-to-br from-emerald-600 to-emerald-500"],
+          ["Job boards live", String(byStatus("ok")), "#feeds", "bg-gradient-to-br from-[#5D36FF] to-[#7458FF]"],
+          ["Paused by the job site", String(byStatus("paused")), "#feeds", "bg-gradient-to-br from-[#7458FF] to-[#A100C2]"],
+          ["Feed errors", String(byStatus("error")), "#feeds", byStatus("error") ? "bg-gradient-to-br from-rose-600 to-rose-500" : "bg-gradient-to-br from-emerald-600 to-emerald-500"],
+          ["Careers site only", String(byStatus("not_found") + byStatus("unsupported")), "#feeds", "bg-gradient-to-br from-slate-600 to-slate-500"],
+        ] as const).map(([label, n, href, fill]) => (
+          <li key={label}><a href={href} className={`flex h-full flex-col rounded-card px-4 py-3 text-white shadow-sm transition hover:brightness-110 ${fill}`}><span className="text-[13px] font-semibold leading-tight text-white/90">{label}</span><span className="mt-1 text-[28px] font-semibold leading-tight tabular-nums">{n}</span></a></li>
+        ))}
+      </ul>
+      <div id="integrations" className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-4 scroll-mt-20">
+        <Card title="Integration health" icon="refresh" className="lg:col-span-2">
+          <div className="overflow-x-auto"><table className="tbl"><thead><tr><th>Integration</th><th>Status</th><th className="hidden xl:table-cell">Detail</th><th>To do</th></tr></thead>
+            <tbody>{integrations.map((i) => <tr key={i.name}><td className="font-medium [overflow-wrap:anywhere]">{i.name}</td><td><StatusPill status={i.status} /></td><td className="hidden text-[13px] text-slate-600 xl:table-cell">{i.detail}</td><td className="text-[13px] [overflow-wrap:anywhere]">{i.action ?? "—"}<span className="mt-1 block text-ink-3 xl:hidden">{i.detail}</span></td></tr>)}</tbody>
           </table></div>
         </Card>
-        <div className="space-y-3">
-        <Card title="Alerts">
+        <div className="flex flex-col gap-4">
+        <Card title="Alerts" icon="bell" tone="gold">
           <div className="space-y-3">
             {mail?.email
               ? <div><div className="label">Briefing &amp; alert email</div><div className="flex items-center gap-2 rounded-lg bg-[#f1edff] px-3 py-2 text-[14px] font-semibold text-[#4424e6] ring-1 ring-[#d4c8ff]"><StatusDot status="connected" />{mail.email}<span className="ml-auto text-[12px] font-medium text-slate-500">Outlook</span></div></div>
@@ -71,7 +84,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
             <p className="text-[13px] text-slate-500">Feeds refresh every hour from 7 AM to 9 PM Arizona. Roles found overnight are in the 6 AM briefing.</p>
           </div>
         </Card>
-        <Card title="AI model">
+        <Card title="AI model" icon="spark" tone="violet">
           <div className="space-y-2">
             <AutoField endpoint="/api/settings" field="aiMode" type="select" label="Kits, research and the assistant use" value={mode} options={[["saver", AI_MODE_LABEL.saver], ["full", AI_MODE_LABEL.full]]} refresh />
             <p className="text-[13px] text-slate-500">Credit saver costs about a tenth of Full quality per kit or research. Switch to Full quality once your Anthropic credit is topped up.</p>
@@ -93,31 +106,35 @@ export default async function Settings({ searchParams }: { searchParams: Promise
           <div>{outlookConfigured() ? <OutlookControls connected={!!mail} /> : <p className="text-[13px] text-slate-600">One-time setup first: register Job Hunt Hub with Microsoft and add MICROSOFT_CLIENT_ID and MICROSOFT_CLIENT_SECRET to Render. Steps are in SETUP.md under “Connect Outlook”.</p>}</div>
         </div>
       </Card>
-      <Card title={`Job feeds by company · ${byStatus("ok")} live · ${byStatus("error")} errors · ${byStatus("paused")} paused by the job site · ${byStatus("not_found")} no public board · ${byStatus("unsupported")} careers-site only · ${byStatus("pending")} pending`} sub="Every board refreshes on its own each hour, 6 AM to 9 PM Arizona time (Workday boards a few at a time, each about every 6 hours). Paused boards keep their saved openings and are tried again on their own. Refresh one company now from its page." className="mb-4">
-        <div className="max-h-[420px] overflow-auto"><table className="tbl"><thead><tr><th>Company</th><th>Provider</th><th>Status</th><th>Openings</th><th>Checked</th><th>Error / note</th></tr></thead>
-          <tbody>{feeds.map((f) => <tr key={f.id}><td><Link className="link" href={`/companies/${f.id}`}>{f.name}</Link></td><td className="text-[13px]">{f.atsProvider === "NONE" ? "—" : `${f.atsProvider.toLowerCase()} · ${f.atsToken}`}</td><td className="text-[13px] whitespace-nowrap"><StatusDot status={f.atsStatus} /> {f.atsStatus ?? "pending"}</td><td>{f.totalOpenings ?? "—"}</td><td className="text-[13px] whitespace-nowrap">{dateTime(f.atsCheckedAt)}</td><td className="text-[13px] text-slate-500 max-w-md">{f.atsError}{(f.atsStatus === "not_found" || f.atsStatus === "unsupported") && f.careersUrl && <> · <a className="link" href={f.careersUrl} target="_blank" rel="noopener noreferrer">check careers site ↗</a></>}</td></tr>)}</tbody>
+      <div id="feeds" className="scroll-mt-20" />
+      <Card title="Job feeds by company" icon="board" sub="Every board refreshes on its own each hour, 6 AM to 9 PM Arizona time (Workday boards a few at a time, each about every 6 hours). Paused boards keep their saved openings and are tried again on their own. Refresh one company now from its page." className="mb-4">
+        <div className="mb-3 flex flex-wrap gap-1.5 text-[13px]">
+          {([["ok", "live"], ["error", "errors"], ["paused", "paused by the job site"], ["not_found", "no public board"], ["unsupported", "careers site only"], ["pending", "pending"]] as const).map(([k, l]) => <span key={k} className="inline-flex items-center gap-1.5"><StatusPill status={k} /><span className="font-semibold tabular-nums text-ink">{byStatus(k)}</span><span className="mr-2 text-ink-3">{l}</span></span>)}
+        </div>
+        <div className="max-h-[420px] overflow-auto rounded-card ring-1 ring-ink-line"><table className="tbl"><thead><tr><th>Company</th><th>Provider</th><th>Status</th><th>Openings</th><th>Checked</th><th>Error / note</th></tr></thead>
+          <tbody>{feeds.map((f) => <tr key={f.id}><td><Link className="link" href={`/companies/${f.id}`}>{f.name}</Link></td><td className="text-[13px]">{f.atsProvider === "NONE" ? "—" : `${f.atsProvider.toLowerCase()} · ${f.atsToken}`}</td><td><StatusPill status={f.atsStatus} /></td><td>{f.totalOpenings ?? "—"}</td><td className="text-[13px] whitespace-nowrap">{dateTime(f.atsCheckedAt)}</td><td className="text-[13px] text-slate-500 max-w-md">{f.atsError}{(f.atsStatus === "not_found" || f.atsStatus === "unsupported") && f.careersUrl && <> · <a className="link" href={f.careersUrl} target="_blank" rel="noopener noreferrer">check careers site ↗</a></>}</td></tr>)}</tbody>
         </table></div>
       </Card>
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
-        <Card title="Data export & restore">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <Card title="Data export & restore" icon="doc" tone="emerald">
           <div className="space-y-2 text-sm">
             <a className="btn-primary" href="/api/export">Download full backup (JSON)</a>
             <div className="flex flex-wrap gap-2 text-[13px]">{["jobs", "applications", "companies", "contacts"].map((w) => <a key={w} className="link" href={`/api/export?format=csv&what=${w}`}>{w}.csv</a>)}</div>
             <RestoreForm />
           </div>
         </Card>
-        <Card title="Matching model" icon="layers" dark>
-          <ul className="space-y-2">{(Object.keys(WEIGHTS) as Criterion[]).map((k) => <li key={k}><div className="flex justify-between text-[14px]"><span className="text-white/90">{CRITERION_LABEL[k]}</span><b className="tabular-nums">{WEIGHTS[k]}%</b></div><div className="mt-1 h-1.5 overflow-hidden rounded-full bg-white/15"><div className="h-full rounded-full bg-gradient-to-r from-white to-[#f6d0f2]" style={{ width: `${(WEIGHTS[k] / 25) * 100}%` }} /></div></li>)}</ul>
-          <p className="mt-3 text-[13px] text-white/75">Tier 1 ≥ 72 with an excellent role fit; Tier 2 ≥ 60; Tier 3 otherwise. Relocation, stretch and excluded roles are ranked separately.</p>
-          <div className="mt-3 [&_.btn-gold]:bg-none [&_.btn-gold]:bg-white [&_.btn-gold]:text-[#5D36FF]"><RescoreButton /></div>
+        <Card title="Matching model" icon="layers" tone="violet">
+          <ul className="space-y-2">{(Object.keys(WEIGHTS) as Criterion[]).map((k) => <li key={k}><div className="flex justify-between text-[14px]"><span className="text-ink-2">{CRITERION_LABEL[k]}</span><b className="tabular-nums text-brand-700">{WEIGHTS[k]}%</b></div><div className="mt-1 h-2 overflow-hidden rounded-full bg-brand-100"><div className="h-full rounded-full bg-gradient-to-r from-[#5D36FF] to-[#A100C2]" style={{ width: `${(WEIGHTS[k] / 25) * 100}%` }} /></div></li>)}</ul>
+          <p className="mt-3 text-[13px] text-ink-3">Tier 1 ≥ 72 with an excellent role fit; Tier 2 ≥ 60; Tier 3 otherwise. Relocation, stretch and excluded roles are ranked separately.</p>
+          <div className="mt-3"><RescoreButton /></div>
         </Card>
-        <Card title="Account & security">
+        <Card title="Account & security" icon="gear" tone="rose">
           <p className="text-sm">Signed in as <b>{user?.email}</b> ({user?.role.toLowerCase()})</p>
           <PasswordForm />
           <ul className="mt-3 text-[13px] text-slate-500 list-disc ml-4 space-y-0.5"><li>HTTPS enforced by the host, HSTS enabled</li><li>Passwords hashed with bcrypt; 5 failed attempts lock sign-in for 15 minutes</li><li>Sessions are signed, HTTP-only cookies</li><li>API keys live only in server environment variables</li><li>Every change is recorded in the audit log</li></ul>
         </Card>
       </div>
-      <Card title="Your profile (basis of all matching)" className="mt-4">
+      <Card title="Your profile (basis of all matching)" icon="people" tone="gold" className="mt-4">
         <p className="text-sm text-slate-700">{PROFILE.summary}</p>
         <p className="mt-2 text-[13px] text-slate-500">Target roles: {PROFILE.targetRoles.join(" · ")}. Location: {PROFILE.homeBase}; remote U.S., Southwest, or hybrid near Phoenix. Clearance-required roles excluded.</p>
       </Card>

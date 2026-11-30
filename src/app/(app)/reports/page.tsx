@@ -1,14 +1,11 @@
 import Link from "next/link";
 import { prisma } from "@/lib/db";
-import { PageHeader, Card, Empty, Logo, ScoreBadge } from "@/components/ui";
+import { PageHeader, Card, Section } from "@/components/ui";
 import { CompBars, Donut, IndustryBars, WeeklyLine } from "@/components/Charts";
-import Tabs from "@/components/Tabs";
-import { RankRow } from "@/components/RankRows";
-import { chartData, MATCHING } from "@/lib/queries";
-import { companyCap, withinCap } from "@/lib/companyCap";
-import { RANKINGS } from "@/lib/jobFilters";
-import { companyAttractiveness, effectiveScore } from "@/lib/scoring";
-import { range } from "@/lib/format";
+import { ReplyBars } from "@/components/BriefingCharts";
+import type { BriefingContent } from "@/lib/briefing";
+import { chartData } from "@/lib/queries";
+import { companyCap } from "@/lib/companyCap";
 import { METRICS } from "@/lib/metrics";
 
 export const metadata = { title: "Analytics" };
@@ -17,9 +14,8 @@ const table = (q: string) => `/applications?view=table&${q}`;
 export default async function Reports() {
   const cap = await companyCap(prisma);
   const charts = await chartData(new Date(), cap.ids);
-  const lists = await Promise.all(Object.entries(RANKINGS).map(async ([k, r]) => [k, r.short, await prisma.job.findMany({ where: { AND: [MATCHING, withinCap(cap.ids), r.where] }, orderBy: r.orderBy, take: 8, include: { company: true } })] as const));
-  const companies = await prisma.company.findMany({ include: { jobs: { where: MATCHING, select: { id: true } } } });
-  const bestCompanies = companies.map((c) => ({ ...c, a: companyAttractiveness(c) })).sort((a, b) => b.a - a.a).slice(0, 8);
+  const latest = await prisma.briefing.findFirst({ orderBy: { createdAt: "desc" }, select: { createdAt: true, content: true } });
+  const working = (latest?.content as BriefingContent | undefined)?.v2?.working;
   const apps = await prisma.application.findMany({ select: { stage: true, applied: true, stageHistory: { select: { to: true } } } });
   const reached = (s: string[]) => apps.filter((a) => s.includes(a.stage) || a.stageHistory.some((h) => s.includes(h.to))).length;
   const applied = apps.filter((a) => a.applied).length;
@@ -35,41 +31,35 @@ export default async function Reports() {
     { name: "Tier 3", value: charts.pipeline[2].value, color: "#9D85FF", href: "/jobs?tier=TIER3" },
   ];
 
+  const asOf = latest ? `From the ${latest.createdAt.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/Phoenix" })} briefing` : undefined;
+
+  // Each chart answers one question; the ranked lists that used to sit here live in Discover's views and Companies.
   return (
     <>
       <PageHeader title="Analytics" actions={<a className="btn-ghost" href="/api/export?format=csv&what=jobs">Export jobs</a>}>
         <Funnel steps={funnel} />
       </PageHeader>
 
-      <Card title="Weekly Activity" sub="Applications submitted and stage changes per week, last 12 weeks" icon="trend" tone="emerald" className="mb-6"><WeeklyLine data={charts.weeks} /></Card>
+      <Section title="Your search" className="mb-6">
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
+          <Card title="Weekly activity" tone="violet" sub="Are you keeping pace? Applications sent and stage changes per week, last 12 weeks" icon="trend" className="xl:col-span-6"><WeeklyLine data={charts.weeks} /></Card>
+          <Card title="Replies by role type" tone="gold" sub={working ? `Which roles answer back? ${working.responded} of ${working.sent} got a reply. ${asOf}.` : "Generate a briefing to see this"} icon="chart" className="xl:col-span-3">
+            {working?.byFamily.length ? <ReplyBars data={working.byFamily} /> : <p className="text-sm text-ink-3">No applications yet.</p>}
+          </Card>
+          <Card title="Replies by resume" tone="sky" sub="Which version is working?" icon="doc" className="xl:col-span-3">
+            {working?.byResume.length ? <ReplyBars data={working.byResume} /> : <p className="text-sm text-ink-3">No resume recorded on applications yet.</p>}
+          </Card>
+        </div>
+        {working?.patterns.length ? <ul className="mt-3 list-disc space-y-1 pl-5 text-[14px] text-ink-2">{working.patterns.map((t) => <li key={t}>{t}</li>)}</ul> : working?.note ? <p className="mt-3 text-[14px] text-ink-3">{working.note}</p> : null}
+      </Section>
 
-      <div className="mb-6 grid grid-cols-1 gap-6 xl:grid-cols-12">
-        <Card title="Top open roles" icon="flame" tone="gold" className="xl:col-span-7">
-          <Tabs tabs={lists.map(([k, label, jobs]) => ({
-            key: k, label, count: jobs.length,
-            action: <Link className="link text-[13px] whitespace-nowrap" href={`/jobs?view=${k}`}>All →</Link>,
-            content: jobs.length === 0 ? <Empty>No open roles here yet.</Empty> : (
-              <ol className="space-y-0.5">{jobs.map((j, i) => <RankRow key={j.id} rank={i + 1} href={`/jobs/${j.id}`} logo={j.company.logoUrl} name={j.company.name} title={j.title} detail={[j.company.name, range(j.oteMin, j.oteMax) ?? range(j.salaryMin, j.salaryMax)].filter(Boolean).join(" · ")} score={effectiveScore(j)} />)}</ol>
-            ),
-          }))} />
-        </Card>
-        <Card title="Best companies" icon="building" tone="violet" className="xl:col-span-5" action={<Link className="link text-[13px]" href="/companies">All →</Link>}>
-          <ol className="space-y-0.5">
-            {bestCompanies.map((c, i) => (
-              <RankRow key={c.id} rank={i + 1} href={`/companies/${c.id}`} logo={c.logoUrl} name={c.name} title={c.name}
-                detail={c.category}
-                extra={<span className={`hidden shrink-0 rounded-full px-2 py-0.5 text-[13px] font-medium tabular-nums sm:inline-flex ${c.jobs.length ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"}`}>{c.jobs.length} open</span>}
-                score={c.a} />
-            ))}
-          </ol>
-        </Card>
-      </div>
-
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 xl:grid-cols-12">
-        <Card title="Open roles by tier" icon="layers" tone="gold" className="xl:col-span-3"><Donut data={tiers} unit="open roles, incl. saved" /></Card>
-        <Card title="Published pay" icon="dollar" tone="emerald" className="xl:col-span-4"><CompBars data={charts.comp} /></Card>
-        <Card title="Industries" icon="pie" tone="sky" className="lg:col-span-2 xl:col-span-5"><IndustryBars data={charts.industries.slice(0, 9)} /></Card>
-      </div>
+      <Section title="The market" action={<span className="text-[13px] text-ink-3">Open roles in your feed, up to 3 per company</span>}>
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 xl:grid-cols-12">
+          <Card title="Where the roles are" tone="navy" sub="Which industries to target" icon="pie" className="lg:col-span-2 xl:col-span-5"><IndustryBars data={charts.industries.slice(0, 9)} /></Card>
+          <Card title="Published pay" tone="emerald" sub="What to expect in comp talks" icon="dollar" className="xl:col-span-4"><CompBars data={charts.comp} /></Card>
+          <Card title="Roles by tier" tone="gold" sub="How many are worth your time" icon="layers" className="xl:col-span-3"><Donut data={tiers} unit="open roles, incl. saved" /></Card>
+        </div>
+      </Section>
     </>
   );
 }

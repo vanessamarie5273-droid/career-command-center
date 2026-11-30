@@ -93,7 +93,7 @@ describe("daily briefing", () => {
     expect(w).toMatchObject({ days: 20, confirmed: false });
     expect(w.basis).toMatch(/^Unconfirmed/);
     const m = v.progress.moved.find((p) => p.href.endsWith(moved.id))!;
-    expect(m).toMatchObject({ confirmed: true, status: "Applied → Recruiter Contact" });
+    expect(m).toMatchObject({ confirmed: true, status: "Applied → Recruiter Interview" });
     expect(m.basis).toMatch(/Dana Lee/);
     expect(v.changes.find((c) => c.title === tracked.title)).toMatchObject({ kind: "pay", detail: "Pay now published: $280K OTE" });
 

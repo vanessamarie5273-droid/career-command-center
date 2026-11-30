@@ -14,6 +14,7 @@ import { UndoEmail } from "@/components/MailWidgets";
 import DoneCheck from "@/components/DoneCheck";
 import { KIND_LABEL } from "@/lib/mail/sync";
 import { METRICS, METRIC_FILTER, type MetricKey } from "@/lib/metrics";
+import { LANE_FILL, STAGE_FILL } from "@/lib/stageColors";
 
 export const metadata = { title: "Command Center" };
 const table = (q: string) => `/applications?view=table${q ? `&${q}` : ""}`;
@@ -28,7 +29,7 @@ export default async function CommandCenter({ searchParams }: { searchParams: Pr
   const [d, found, inbox, mail, briefing] = await Promise.all([
     pipelineDashboard(prisma),
     search ? prisma.application.findMany({ where: search, include: { company: true, job: true, resume: { select: { name: true } } }, orderBy: [{ appliedAt: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }], take: 50 }) : null,
-    prisma.emailEvent.findMany({ where: { receivedAt: { gte: new Date(Date.now() - 14 * 86400_000) } }, orderBy: { receivedAt: "desc" }, take: 30 }),
+    prisma.emailEvent.findMany({ where: { receivedAt: { gte: new Date(Date.now() - 14 * 86400_000) } }, orderBy: { receivedAt: "desc" }, take: 80 }),
     prisma.mailAccount.findUnique({ where: { id: "outlook" }, select: { lastSyncAt: true } }),
     prisma.briefing.findFirst({ orderBy: { createdAt: "desc" } }),
   ]);
@@ -68,11 +69,11 @@ export default async function CommandCenter({ searchParams }: { searchParams: Pr
       )}
 
       <div className="mb-6 grid grid-cols-1 items-start gap-6 xl:grid-cols-12">
-        <Card title={<Count n={ranked.length + todo.nudges.length}>Priorities</Count>} sub="Ranked by urgency. Check one off when it's done." icon="flame" className="xl:col-span-7">
+        <Card title={<Count n={ranked.length + todo.nudges.length}>Priorities</Count>} sub="Ranked by urgency. Check one off when it's done." icon="flame" tone="gold" className="xl:col-span-7">
           <Priorities items={ranked} nudges={todo.nudges} />
         </Card>
         <div className="flex flex-col gap-6 xl:col-span-5">
-          <Card title={<Count n={interviews.length}>Upcoming Interviews</Count>} icon="calendar">
+          <Card title={<Count n={interviews.length}>Upcoming Interviews</Count>} icon="calendar" tone="violet">
             {interviews.length ? <ul className="space-y-1">{interviews.map((x) => <InterviewRow key={x.id} x={x} prep={x.appId ? prep.get(x.appId) : undefined} />)}</ul> : <AllClear>No interviews on the calendar.</AllClear>}
           </Card>
           {quiet.length > 0 && (
@@ -85,20 +86,23 @@ export default async function CommandCenter({ searchParams }: { searchParams: Pr
 
       <Pipeline f={d.funnel} />
 
-      <div className="mb-6 grid grid-cols-1 items-start gap-6 xl:grid-cols-12">
-        <Card title={<Count n={v?.opportunities.length ?? 0}>{v?.noStrongMatches ? "Best Open Roles" : "New High-Fit Opportunities"}</Count>} sub={v ? (v.noStrongMatches ? `No new ${v.minScore}+ matches today; the best still open` : `Scored ${v.minScore}+ against your resume. Open one to see the fit.`) : undefined} icon="spark" className="xl:col-span-7" action={<Link href="/jobs?sort=score" className="link text-[13px]">All in Discover →</Link>}>
-          {v?.opportunities.length ? <div>{v.opportunities.map((o) => <OppRow key={o.id} o={o} />)}</div> : <Empty>{v ? `No open role scores ${v.minScore}+ right now.` : "Today's briefing hasn't run yet."}</Empty>}
-        </Card>
-        <div className="flex flex-col gap-6 xl:col-span-5">
-          <Card title={<Count n={changes.items.length}>What Changed</Count>} sub="Applications, last 14 days" icon="arrows" tone="violet">
-            <Changes items={changes.items} logged={changes.logged} outlook={!!mail} checked={mail?.lastSyncAt ?? null} />
+      {/* Left: new roles, then job and company updates. Right: What Changed runs the full height of the left side, scrolling past that. */}
+      <div className="mb-6 grid grid-cols-1 gap-6 xl:grid-cols-12">
+        <div className="flex flex-col gap-6 xl:col-span-7">
+          <Card title={<Count n={v?.opportunities.length ?? 0}>{v?.noStrongMatches ? "Best Open Roles" : "New High-Fit Opportunities"}</Count>} sub={v ? (v.noStrongMatches ? `No new ${v.minScore}+ matches today; the best still open` : `Scored ${v.minScore}+ against your resume. Open one to see the fit.`) : undefined} icon="spark" action={<Link href="/jobs?sort=score" className="link text-[13px]">All in Discover →</Link>}>
+            {v?.opportunities.length ? <div>{v.opportunities.map((o) => <OppRow key={o.id} o={o} />)}</div> : <Empty>{v ? `No open role scores ${v.minScore}+ right now.` : "Today's briefing hasn't run yet."}</Empty>}
           </Card>
           {v && (v.changes.length > 0 || v.news.length > 0) && (
             <Card title={<Count n={v.changes.length + v.news.length}>Job and Company Updates</Count>} icon="news" tone="sky">
-              <div className="max-h-[26rem] overflow-y-auto"><ChangeList items={v.changes} />{v.news.length > 0 && <div className={v.changes.length ? "mt-2 border-t border-ink-line pt-1" : ""}><NewsList items={v.news} /></div>}</div>
+              <ChangeList items={v.changes} />{v.news.length > 0 && <div className={v.changes.length ? "mt-2 border-t border-ink-line pt-1" : ""}><NewsList items={v.news} /></div>}
             </Card>
           )}
         </div>
+        <Card title={<Count n={changes.items.length}>What Changed</Count>} sub="Applications, last 14 days" icon="arrows" tone="violet" className="flex flex-col xl:col-span-5 xl:min-h-[32rem] [&>div:last-child]:relative [&>div:last-child]:flex-1">
+          <div className="xl:absolute xl:inset-0 xl:overflow-y-auto xl:p-5">
+            <Changes items={changes.items} logged={changes.logged} outlook={!!mail} checked={mail?.lastSyncAt ?? null} />
+          </div>
+        </Card>
       </div>
 
       {v && (
@@ -173,32 +177,30 @@ function InterviewRow({ x, prep }: { x: AgendaItem; prep?: NonNullable<BriefingC
 /** The funnel as one row of clickable stage tiles, left to right, with a few company logos in each. */
 function Pipeline({ f }: { f: Awaited<ReturnType<typeof pipelineDashboard>>["funnel"] }) {
   const max = Math.max(1, ...f.stages.map((s) => s.count));
-  const closed = f.closed.filter((c) => c.count);
+  // Withdrawn is retired (Nov 30): those applications count under Rejected here, as they do on the board.
+  const closed = [f.closed.find((c) => c.key === "ACCEPTED")!, { key: "REJECTED" as const, count: f.closed.filter((c) => c.key !== "ACCEPTED").reduce((n, c) => n + c.count, 0) }].filter((c) => c.count);
   return (
     <Card title="Pipeline" sub="Open applications by stage" icon="board" className="mb-6" action={<Link href="/applications" className="link text-[13px]">Open board →</Link>}>
       <div>
         <ol className="grid grid-cols-2 gap-1.5 sm:grid-cols-4 xl:grid-cols-8">
-          {f.stages.map((s) => {
-            const box = "bg-violet-50";
-            return (
-              <li key={s.key} className="relative">
-                <Link href={s.key === "READY_TO_APPLY" ? "/apply" : table(`stage=${s.key}`)} className={`group flex h-full flex-col rounded-lg px-3 pb-3 pt-2.5 transition hover:bg-violet-100 ${box}`}>
-                  <span className="truncate text-[14px] font-semibold text-slate-600">{s.label}</span>
-                  <span className={`mt-0.5 text-[30px] font-semibold leading-tight tabular-nums ${s.count ? "text-ink" : "text-violet-300"}`}>{s.count}</span>
-                  <span className="mt-2 flex min-h-[22px] items-center">
-                    {s.logos.map((c, j) => <span key={c.name} className={`rounded-md ring-2 ring-white ${j ? "-ml-1" : ""}`} title={c.name}><Logo src={c.logoUrl} name={c.name} size={22} /></span>)}
-                    {s.count > s.logos.length && <span className="ml-1.5 text-[12px] font-medium text-ink-3">+{s.count - s.logos.length}</span>}
-                  </span>
-                  <span className="mt-2.5 h-1 w-full overflow-hidden rounded-full bg-violet-200/60"><span className="block h-full rounded-full bg-gradient-to-r from-[#5D36FF] to-[#A100C2]" style={{ width: `${s.count ? Math.max(6, (s.count / max) * 100) : 0}%` }} /></span>
-                </Link>
-              </li>
-            );
-          })}
+          {f.stages.map((s) => (
+            <li key={s.key} className="relative">
+              <Link href={s.key === "READY_TO_APPLY" ? "/apply" : table(`stage=${s.key}`)} className={`group flex h-full flex-col rounded-lg px-3 pb-3 pt-2.5 text-white shadow-sm transition hover:brightness-110 ${STAGE_FILL[s.key]} ${s.count ? "" : "opacity-70"}`}>
+                <span className="min-h-[2.5em] text-[14px] font-semibold leading-tight text-white/95">{s.label}</span>
+                <span className="mt-0.5 text-[30px] font-semibold leading-tight tabular-nums text-white">{s.count}</span>
+                <span className="mt-2 flex min-h-[22px] items-center">
+                  {s.logos.map((c, j) => <span key={c.name} className={`rounded-md bg-white ring-2 ring-white/70 ${j ? "-ml-1" : ""}`} title={c.name}><Logo src={c.logoUrl} name={c.name} size={22} /></span>)}
+                  {s.count > s.logos.length && <span className="ml-1.5 text-[12px] font-medium text-white/85">+{s.count - s.logos.length}</span>}
+                </span>
+                <span className="mt-2.5 h-1 w-full overflow-hidden rounded-full bg-white/25"><span className="block h-full rounded-full bg-white" style={{ width: `${s.count ? Math.max(6, (s.count / max) * 100) : 0}%` }} /></span>
+              </Link>
+            </li>
+          ))}
           <li>
-            <Link href={table("stage=REJECTED")} className="flex h-full flex-col rounded-lg bg-violet-50 px-3 pb-3 pt-2.5 transition hover:bg-violet-100">
-              <span className="text-[14px] font-semibold text-ink-3">Closed</span>
-              <span className={`mt-0.5 text-[30px] font-semibold leading-tight tabular-nums ${closed.length ? "text-ink-3" : "text-slate-300"}`}>{closed.reduce((n, c) => n + c.count, 0)}</span>
-              <span className="mt-auto pt-2 text-[13px] leading-snug text-ink-3">{closed.length ? closed.map((c) => `${c.count} ${STAGE_LABEL[c.key].toLowerCase()}`).join(" · ") : "None yet"}</span>
+            <Link href={table("stage=REJECTED")} className={`flex h-full flex-col rounded-lg px-3 pb-3 pt-2.5 text-white shadow-sm transition hover:brightness-110 ${LANE_FILL.closed}`}>
+              <span className="min-h-[2.5em] text-[14px] font-semibold leading-tight text-white/95">Closed</span>
+              <span className="mt-0.5 text-[30px] font-semibold leading-tight tabular-nums text-white">{closed.reduce((n, c) => n + c.count, 0)}</span>
+              <span className="mt-auto pt-2 text-[13px] leading-snug text-white/90">{closed.length ? closed.map((c) => `${c.count} ${STAGE_LABEL[c.key].toLowerCase()}`).join(" · ") : "None yet"}</span>
             </Link>
           </li>
         </ol>
@@ -235,8 +237,7 @@ function Changes({ items, logged, outlook, checked }: { items: FeedItem[]; logge
   );
   return (
     <div>
-      {items.length ? <ul className="space-y-0.5">{items.slice(0, 6).map(row)}</ul> : <p className="text-sm text-ink-3">No status changes in the last two weeks.</p>}
-      {items.length > 6 && <More label={`Show ${items.length - 6} more`}><ul className="space-y-0.5">{items.slice(6).map(row)}</ul></More>}
+      {items.length ? <ul className="space-y-0.5">{items.map(row)}</ul> : <p className="text-sm text-ink-3">No status changes in the last two weeks.</p>}
       {logged.length > 0 && (
         <More label={`Emails on ${logged.length} more application${logged.length === 1 ? "" : "s"} with no status change${checked ? ` · Outlook synced ${ago(checked)}` : ""}`} icon>
           <ul className="space-y-0.5">{logged.map((e) => <Row key={e.id} href={e.appId ? `/applications/${e.appId}` : undefined} company={e.company ?? undefined} title={`${e.company?.name ?? e.from}: ${e.label}${e.undone ? " (undone)" : ""}`} sub={[`“${e.subject}”`, ago(e.at), e.more ? `+${e.more} more email${e.more === 1 ? "" : "s"}` : null].filter(Boolean).join(" · ")} small />)}</ul>

@@ -4,7 +4,7 @@ import { prisma } from "@/lib/db";
 import { kitDocIds, libraryOnly } from "@/lib/kitDocs";
 import { Card, FactTag, Logo, ScorePill, TierBadge } from "@/components/ui";
 import AutoField from "@/components/AutoField";
-import { STAGES, STAGE_LABEL, date, dateTime } from "@/lib/format";
+import { stageChoices, STAGE_LABEL, date, dateTime } from "@/lib/format";
 import { effectiveScore, effectiveTier } from "@/lib/scoring";
 import { TaskList, NoteForm, TouchForm, AttachDocument, DeleteApplication } from "@/components/CrmWidgets";
 import InterviewPrep, { type PrepRow } from "@/components/InterviewPrep";
@@ -58,7 +58,7 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
         <div className="lg:col-span-2 space-y-4">
           <Card title="Status">
             <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
-              <AutoField endpoint={ep} field="stage" type="select" label="Stage" value={a.stage} options={STAGES.map(([k, l]) => [k, l])} refresh />
+              <AutoField endpoint={ep} field="stage" type="select" label="Stage" value={a.stage} options={stageChoices(a.stage)} refresh />
               <AutoField endpoint={ep} field="applied" type="checkbox" label="Applied" value={a.applied} className="pb-2" />
               <AutoField endpoint={ep} field="appliedAt" type="date" label="Application date" value={a.appliedAt?.toISOString()} />
               <AutoField endpoint={ep} field="interviewAt" type="datetime" label="Next interview" value={a.interviewAt?.toISOString()} />
