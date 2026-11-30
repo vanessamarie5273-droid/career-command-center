@@ -300,7 +300,7 @@ function Welcome({ children, briefing }: { children: ReactNode; briefing: { id: 
     <section className="banner relative mb-6 overflow-hidden rounded-2xl px-5 py-4 text-white">
       <Gem className="pointer-events-none absolute -right-8 -top-20 hidden h-[180px] w-[360px] opacity-80 [mask-image:linear-gradient(to_bottom,black_45%,transparent_95%)] md:block" />
       <div className="relative flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-[26px] font-semibold leading-tight tracking-tight md:text-[30px]">Fall seven times, <em className="italic">stand up eight</em></h1>
+        <h1 className="text-[26px] font-semibold leading-tight tracking-tight md:text-[30px]">Command Center</h1>
         <div className="flex flex-wrap items-center gap-2">
           {briefing && <Link href={`/briefing?id=${briefing.id}`} className="text-[13px] text-white/85 underline-offset-2 hover:text-white hover:underline">Briefing {dateTime(briefing.at)}</Link>}
           <BriefingButton label="Refresh briefing" />

@@ -1,8 +1,9 @@
 "use client";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import Logo from "./Logo";
+import JobMarks from "./JobMarks";
 
 type Row = {
   id: string; title: string; company: { id: string; name: string; logoUrl: string | null; category: string; growthScore?: number | null }; location: string | null; arrangement: string | null;
@@ -18,7 +19,7 @@ const scoreTone = (n: number | null) => ((n ?? 0) >= 72 ? "bg-emerald-50 text-em
 
 // Columns she can sort by, and the Discover sort each one sets. "" is the default: most recently posted first.
 const SORTS: { label: string; sort: string; className?: string }[] = [
-  { label: "Score", sort: "score" }, { label: "Role", sort: "" }, { label: "Company", sort: "company", className: "hidden lg:table-cell" },
+  { label: "Score", sort: "score" }, { label: "Role", sort: "" }, { label: "Company", sort: "company", className: "hidden xl:table-cell" },
   { label: "Location", sort: "location", className: "hidden xl:table-cell" }, { label: "Published pay", sort: "comp", className: "hidden sm:table-cell" }, { label: "Posted", sort: "", className: "hidden xl:table-cell" },
 ];
 
@@ -76,10 +77,10 @@ export default function JobsTable({ rows, compact = false, restorable = false }:
         <table className="tbl">
           <thead><tr>
             {checks && <th className="w-8"><input type="checkbox" aria-label="Select all" checked={sel.size === rows.length} onChange={(e) => setSel(e.target.checked ? new Set(rows.map((x) => x.id)) : new Set())} /></th>}
-            {SORTS.map((c) => {
+            {SORTS.map((c, i) => {
               const on = !view && c.label !== "Role" && (c.label === "Posted" ? !sort : sort === c.sort);
               const can = !compact && !view && c.label !== "Role";
-              return <th key={c.label} className={c.className} aria-sort={on ? (c.sort === "company" || c.sort === "location" ? "ascending" : "descending") : undefined}>{can ? <Link href={href({ sort: c.sort, page: "" })} scroll={false} className="inline-flex items-center gap-1 hover:underline">{c.label}{on && <span aria-hidden>{c.sort === "company" || c.sort === "location" ? "▲" : "▼"}</span>}</Link> : c.label}</th>;
+              return <Fragment key={c.label}><th className={c.className} aria-sort={on ? (c.sort === "company" || c.sort === "location" ? "ascending" : "descending") : undefined}>{can ? <Link href={href({ sort: c.sort, page: "" })} scroll={false} className="inline-flex items-center gap-1 hover:underline">{c.label}{on && <span aria-hidden>{c.sort === "company" || c.sort === "location" ? "▲" : "▼"}</span>}</Link> : c.label}</th>{i === 0 && !compact && <th className="hidden md:table-cell" title="Each box takes the role out of your feed">Mark</th>}</Fragment>;
             })}
             <th className="hidden 2xl:table-cell">Status</th><th><span className="sr-only">Actions</span></th>
           </tr></thead>
@@ -94,18 +95,19 @@ export default function JobsTable({ rows, compact = false, restorable = false }:
                     <span className={`inline-flex min-w-[2.2rem] justify-center rounded-md px-1.5 py-0.5 font-semibold tabular-nums ring-1 ${scoreTone(x.score)}`} title={`AI score ${x.aiScore ?? "—"}${x.overridden ? " (overridden)" : ""} · confidence ${x.confidence ?? "—"}`}>{x.score ?? "—"}</span>
                     <div className="mt-1 text-[11px] font-semibold uppercase tracking-wide text-ink-3">{x.tier ? x.tier.replace("TIER", "Tier ") : ""}{x.overridden ? " ✎" : ""}</div>
                   </td>
-                  <td className="min-w-[150px] xl:min-w-[220px]">
+                  {!compact && <td className="hidden md:table-cell">{open && !x.application?.applied && <JobMarks id={x.id} />}</td>}
+                  <td className="min-w-[150px] 2xl:min-w-[220px]">
                     <Link href={roleHref} scroll={false} className="font-semibold text-ink hover:text-brand-700 hover:underline">{x.favorite && <span className="mr-1 text-accent-500" aria-label="Favorite">★</span>}{x.title}</Link>
                     <div className="mt-0.5 flex flex-wrap items-center gap-1 text-[13px] text-ink-3">
-                      <span className="lg:hidden">{x.company.name} ·</span><span className="xl:hidden">{x.postedAt ? `posted ${d(x.postedAt)} ·` : ""}</span>
+                      <span className="xl:hidden">{x.company.name} ·</span><span className="xl:hidden">{x.postedAt ? `posted ${d(x.postedAt)} ·` : ""}</span>
                       {(x.company.growthScore ?? 0) >= 85 && <span className="chip tone-good" title={`Growth potential ${x.company.growthScore}/100 (AI assessment)`}>Hypergrowth</span>}
                       {x.category === "STRETCH" && <span className="chip tone-progress">Stretch</span>}
                       {x.category === "RELOCATION" && <span className="chip tone-due" title="On-site or hybrid outside Arizona">Relocation</span>}
                       <span>{x.excludedReason ?? x.sources.join(", ").toLowerCase().replace(/_/g, " ")}</span>
                     </div>
                   </td>
-                  <td className="hidden whitespace-nowrap lg:table-cell"><Link href={`/companies/${x.company.id}`} className="inline-flex items-center gap-2 hover:underline"><Logo src={x.company.logoUrl} name={x.company.name} size={20} />{x.company.name}</Link></td>
-                  <td className="hidden min-w-[120px] text-ink-2 xl:table-cell">{x.location || "—"}<div className="text-[13px] text-ink-3">{x.arrangement}</div></td>
+                  <td className="hidden whitespace-nowrap xl:table-cell"><Link href={`/companies/${x.company.id}`} className="inline-flex items-center gap-2 hover:underline"><Logo src={x.company.logoUrl} name={x.company.name} size={20} />{x.company.name}</Link></td>
+                  <td className="hidden min-w-[100px] text-ink-2 xl:table-cell">{x.location || "—"}<div className="text-[13px] text-ink-3">{x.arrangement}</div></td>
                   <td className="hidden whitespace-nowrap sm:table-cell">{pay(x) ?? <span className="text-[13px] text-ink-3">Not published</span>}</td>
                   <td className="hidden whitespace-nowrap xl:table-cell">{x.postedAt ? d(x.postedAt) : <span className="text-[13px] text-ink-3" title="The source did not give a posted date">Not given</span>}<div className="text-[12px] text-ink-3" title={`Last seen on the employer's board ${new Date(x.lastVerifiedAt).toLocaleString()}`}>seen {d(x.lastVerifiedAt)}</div></td>
                   <td className="hidden whitespace-nowrap text-[13px] 2xl:table-cell">{x.application ? <Link className="link" href={x.application.applied ? `/applications/${x.application.id}` : "/apply"}>{x.application.applied ? "Applied" : "Ready to Apply"}</Link> : <span className="text-ink-3">New</span>}</td>
