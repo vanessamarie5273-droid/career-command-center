@@ -42,11 +42,11 @@ export default async function Reports() {
 
       <Section title="Your search" className="mb-6">
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
-          <Card title="Weekly activity" sub="Are you keeping pace? Applications sent and stage changes per week, last 12 weeks" icon="trend" className="xl:col-span-6"><WeeklyLine data={charts.weeks} /></Card>
-          <Card title="Replies by role type" sub={working ? `Which roles answer back? ${working.responded} of ${working.sent} got a reply. ${asOf}.` : "Generate a briefing to see this"} icon="chart" className="xl:col-span-3">
+          <Card title="Weekly activity" tone="violet" sub="Are you keeping pace? Applications sent and stage changes per week, last 12 weeks" icon="trend" className="xl:col-span-6"><WeeklyLine data={charts.weeks} /></Card>
+          <Card title="Replies by role type" tone="gold" sub={working ? `Which roles answer back? ${working.responded} of ${working.sent} got a reply. ${asOf}.` : "Generate a briefing to see this"} icon="chart" className="xl:col-span-3">
             {working?.byFamily.length ? <ReplyBars data={working.byFamily} /> : <p className="text-sm text-ink-3">No applications yet.</p>}
           </Card>
-          <Card title="Replies by resume" sub="Which version is working?" icon="doc" className="xl:col-span-3">
+          <Card title="Replies by resume" tone="sky" sub="Which version is working?" icon="doc" className="xl:col-span-3">
             {working?.byResume.length ? <ReplyBars data={working.byResume} /> : <p className="text-sm text-ink-3">No resume recorded on applications yet.</p>}
           </Card>
         </div>
@@ -55,9 +55,9 @@ export default async function Reports() {
 
       <Section title="The market" action={<span className="text-[13px] text-ink-3">Open roles in your feed, up to 3 per company</span>}>
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 xl:grid-cols-12">
-          <Card title="Where the roles are" sub="Which industries to target" icon="pie" className="lg:col-span-2 xl:col-span-5"><IndustryBars data={charts.industries.slice(0, 9)} /></Card>
-          <Card title="Published pay" sub="What to expect in comp talks" icon="dollar" className="xl:col-span-4"><CompBars data={charts.comp} /></Card>
-          <Card title="Roles by tier" sub="How many are worth your time" icon="layers" className="xl:col-span-3"><Donut data={tiers} unit="open roles, incl. saved" /></Card>
+          <Card title="Where the roles are" tone="navy" sub="Which industries to target" icon="pie" className="lg:col-span-2 xl:col-span-5"><IndustryBars data={charts.industries.slice(0, 9)} /></Card>
+          <Card title="Published pay" tone="emerald" sub="What to expect in comp talks" icon="dollar" className="xl:col-span-4"><CompBars data={charts.comp} /></Card>
+          <Card title="Roles by tier" tone="gold" sub="How many are worth your time" icon="layers" className="xl:col-span-3"><Donut data={tiers} unit="open roles, incl. saved" /></Card>
         </div>
       </Section>
     </>

@@ -14,6 +14,7 @@ import { UndoEmail } from "@/components/MailWidgets";
 import DoneCheck from "@/components/DoneCheck";
 import { KIND_LABEL } from "@/lib/mail/sync";
 import { METRICS, METRIC_FILTER, type MetricKey } from "@/lib/metrics";
+import { LANE_FILL, STAGE_FILL } from "@/lib/stageColors";
 
 export const metadata = { title: "Command Center" };
 const table = (q: string) => `/applications?view=table${q ? `&${q}` : ""}`;
@@ -68,11 +69,11 @@ export default async function CommandCenter({ searchParams }: { searchParams: Pr
       )}
 
       <div className="mb-6 grid grid-cols-1 items-start gap-6 xl:grid-cols-12">
-        <Card title={<Count n={ranked.length + todo.nudges.length}>Priorities</Count>} sub="Ranked by urgency. Check one off when it's done." icon="flame" className="xl:col-span-7">
+        <Card title={<Count n={ranked.length + todo.nudges.length}>Priorities</Count>} sub="Ranked by urgency. Check one off when it's done." icon="flame" tone="gold" className="xl:col-span-7">
           <Priorities items={ranked} nudges={todo.nudges} />
         </Card>
         <div className="flex flex-col gap-6 xl:col-span-5">
-          <Card title={<Count n={interviews.length}>Upcoming Interviews</Count>} icon="calendar">
+          <Card title={<Count n={interviews.length}>Upcoming Interviews</Count>} icon="calendar" tone="violet">
             {interviews.length ? <ul className="space-y-1">{interviews.map((x) => <InterviewRow key={x.id} x={x} prep={x.appId ? prep.get(x.appId) : undefined} />)}</ul> : <AllClear>No interviews on the calendar.</AllClear>}
           </Card>
           {quiet.length > 0 && (
@@ -182,27 +183,24 @@ function Pipeline({ f }: { f: Awaited<ReturnType<typeof pipelineDashboard>>["fun
     <Card title="Pipeline" sub="Open applications by stage" icon="board" className="mb-6" action={<Link href="/applications" className="link text-[13px]">Open board →</Link>}>
       <div>
         <ol className="grid grid-cols-2 gap-1.5 sm:grid-cols-4 xl:grid-cols-8">
-          {f.stages.map((s) => {
-            const box = "bg-violet-50";
-            return (
-              <li key={s.key} className="relative">
-                <Link href={s.key === "READY_TO_APPLY" ? "/apply" : table(`stage=${s.key}`)} className={`group flex h-full flex-col rounded-lg px-3 pb-3 pt-2.5 transition hover:bg-violet-100 ${box}`}>
-                  <span className="text-[14px] font-semibold leading-tight text-slate-600">{s.label}</span>
-                  <span className={`mt-0.5 text-[30px] font-semibold leading-tight tabular-nums ${s.count ? "text-ink" : "text-violet-300"}`}>{s.count}</span>
-                  <span className="mt-2 flex min-h-[22px] items-center">
-                    {s.logos.map((c, j) => <span key={c.name} className={`rounded-md ring-2 ring-white ${j ? "-ml-1" : ""}`} title={c.name}><Logo src={c.logoUrl} name={c.name} size={22} /></span>)}
-                    {s.count > s.logos.length && <span className="ml-1.5 text-[12px] font-medium text-ink-3">+{s.count - s.logos.length}</span>}
-                  </span>
-                  <span className="mt-2.5 h-1 w-full overflow-hidden rounded-full bg-violet-200/60"><span className="block h-full rounded-full bg-gradient-to-r from-[#5D36FF] to-[#A100C2]" style={{ width: `${s.count ? Math.max(6, (s.count / max) * 100) : 0}%` }} /></span>
-                </Link>
-              </li>
-            );
-          })}
+          {f.stages.map((s) => (
+            <li key={s.key} className="relative">
+              <Link href={s.key === "READY_TO_APPLY" ? "/apply" : table(`stage=${s.key}`)} className={`group flex h-full flex-col rounded-lg px-3 pb-3 pt-2.5 text-white shadow-sm transition hover:brightness-110 ${STAGE_FILL[s.key]} ${s.count ? "" : "opacity-70"}`}>
+                <span className="min-h-[2.5em] text-[14px] font-semibold leading-tight text-white/95">{s.label}</span>
+                <span className="mt-0.5 text-[30px] font-semibold leading-tight tabular-nums text-white">{s.count}</span>
+                <span className="mt-2 flex min-h-[22px] items-center">
+                  {s.logos.map((c, j) => <span key={c.name} className={`rounded-md bg-white ring-2 ring-white/70 ${j ? "-ml-1" : ""}`} title={c.name}><Logo src={c.logoUrl} name={c.name} size={22} /></span>)}
+                  {s.count > s.logos.length && <span className="ml-1.5 text-[12px] font-medium text-white/85">+{s.count - s.logos.length}</span>}
+                </span>
+                <span className="mt-2.5 h-1 w-full overflow-hidden rounded-full bg-white/25"><span className="block h-full rounded-full bg-white" style={{ width: `${s.count ? Math.max(6, (s.count / max) * 100) : 0}%` }} /></span>
+              </Link>
+            </li>
+          ))}
           <li>
-            <Link href={table("stage=REJECTED")} className="flex h-full flex-col rounded-lg bg-violet-50 px-3 pb-3 pt-2.5 transition hover:bg-violet-100">
-              <span className="text-[14px] font-semibold text-ink-3">Closed</span>
-              <span className={`mt-0.5 text-[30px] font-semibold leading-tight tabular-nums ${closed.length ? "text-ink-3" : "text-slate-300"}`}>{closed.reduce((n, c) => n + c.count, 0)}</span>
-              <span className="mt-auto pt-2 text-[13px] leading-snug text-ink-3">{closed.length ? closed.map((c) => `${c.count} ${STAGE_LABEL[c.key].toLowerCase()}`).join(" · ") : "None yet"}</span>
+            <Link href={table("stage=REJECTED")} className={`flex h-full flex-col rounded-lg px-3 pb-3 pt-2.5 text-white shadow-sm transition hover:brightness-110 ${LANE_FILL.closed}`}>
+              <span className="min-h-[2.5em] text-[14px] font-semibold leading-tight text-white/95">Closed</span>
+              <span className="mt-0.5 text-[30px] font-semibold leading-tight tabular-nums text-white">{closed.reduce((n, c) => n + c.count, 0)}</span>
+              <span className="mt-auto pt-2 text-[13px] leading-snug text-white/90">{closed.length ? closed.map((c) => `${c.count} ${STAGE_LABEL[c.key].toLowerCase()}`).join(" · ") : "None yet"}</span>
             </Link>
           </li>
         </ol>

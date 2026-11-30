@@ -64,7 +64,8 @@ input[type="range"], input[type="checkbox"], input[type="radio"] { accent-color:
   .tbl th a { @apply text-white; }
   .tbl td { @apply border-b border-ink-line px-3 py-3 align-top; }
   .tbl tbody tr:last-child td { @apply border-b-0; }
-  .tbl tr:hover td { @apply bg-brand-50/70; }
+  .tbl tbody tr:nth-child(even) td { @apply bg-[#f8f6ff]; }
+  .tbl tr:hover td { @apply bg-brand-50; }
 
   .chip { @apply inline-flex items-center whitespace-nowrap rounded-full px-2 py-0.5 text-[12px] font-semibold; }
   .link { @apply text-brand-600 underline-offset-2 hover:text-brand-900 hover:underline; }

@@ -4,6 +4,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import Logo from "./Logo";
 import { dropStage, LANE_CAP, subStage, type StageGroup } from "@/lib/stageGroups";
+import { LANE_FILL } from "@/lib/stageColors";
 
 export type BoardCard = {
   id: string; title: string; stage: string; company: string; logo: string | null; score: number | null; nextAction: string | null; due: string | null;
@@ -55,10 +56,10 @@ export default function Kanban({ groups, cards, options, menus = false }: { grou
           return (
             <section key={g.key} aria-label={`${g.label}, ${col.length}`}
               onDragOver={(e) => { e.preventDefault(); if (over !== g.key) setOver(g.key); }} onDragLeave={() => setOver(null)} onDrop={() => dragged && move(dropStage(g, dragged.stage))}
-              className={`min-w-0 rounded-card border bg-brand-50/60 transition ${target ? "border-brand-500 bg-brand-100/70" : "border-ink-line"} ${empty ? "xl:w-16 xl:shrink-0" : "xl:flex-1"}`}>
-              <header title={g.hint} className={`flex items-center justify-between gap-2 border-b border-ink-line px-3 py-2.5 ${empty ? "xl:h-full xl:min-h-[160px] xl:flex-col xl:justify-start xl:border-b-0 xl:px-0 xl:py-3" : ""}`}>
-                <h2 className={`text-[14px] font-semibold text-ink ${empty ? "text-ink-3 xl:[writing-mode:vertical-rl]" : ""}`}>{g.label}</h2>
-                <span className={`rounded-full px-2 py-0.5 text-[12px] font-semibold tabular-nums ${empty ? "bg-white text-ink-3 xl:order-first" : "bg-brand-600 text-white"}`}>{col.length}</span>
+              className={`min-w-0 overflow-hidden rounded-card border bg-brand-50/70 transition ${target ? "border-brand-500 bg-brand-100/70" : "border-[#ddd4ff]"} ${empty ? "xl:w-16 xl:shrink-0" : "xl:flex-1"}`}>
+              <header title={g.hint} className={`flex items-center justify-between gap-2 px-3 py-2.5 text-white ${LANE_FILL[g.key] ?? LANE_FILL.applied} ${empty ? "xl:h-full xl:min-h-[160px] xl:flex-col xl:justify-start xl:px-0 xl:py-3" : ""}`}>
+                <h2 className={`text-[14px] font-semibold text-white ${empty ? "xl:[writing-mode:vertical-rl]" : ""}`}>{g.label}</h2>
+                <span className={`rounded-full bg-white/25 px-2 py-0.5 text-[12px] font-semibold tabular-nums text-white ${empty ? "xl:order-first" : ""}`}>{col.length}</span>
               </header>
               {empty ? <p className="px-3 py-3 text-[13px] text-ink-3 xl:hidden">{drag ? "Drop here" : "None right now"}</p> : (
                 <ol className="space-y-2 p-2">
