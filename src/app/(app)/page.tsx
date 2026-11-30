@@ -28,7 +28,7 @@ export default async function CommandCenter({ searchParams }: { searchParams: Pr
   const [d, found, inbox, mail, briefing] = await Promise.all([
     pipelineDashboard(prisma),
     search ? prisma.application.findMany({ where: search, include: { company: true, job: true, resume: { select: { name: true } } }, orderBy: [{ appliedAt: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }], take: 50 }) : null,
-    prisma.emailEvent.findMany({ where: { receivedAt: { gte: new Date(Date.now() - 14 * 86400_000) } }, orderBy: { receivedAt: "desc" }, take: 30 }),
+    prisma.emailEvent.findMany({ where: { receivedAt: { gte: new Date(Date.now() - 14 * 86400_000) } }, orderBy: { receivedAt: "desc" }, take: 80 }),
     prisma.mailAccount.findUnique({ where: { id: "outlook" }, select: { lastSyncAt: true } }),
     prisma.briefing.findFirst({ orderBy: { createdAt: "desc" } }),
   ]);
@@ -85,20 +85,23 @@ export default async function CommandCenter({ searchParams }: { searchParams: Pr
 
       <Pipeline f={d.funnel} />
 
-      <div className="mb-6 grid grid-cols-1 items-start gap-6 xl:grid-cols-12">
-        <Card title={<Count n={v?.opportunities.length ?? 0}>{v?.noStrongMatches ? "Best Open Roles" : "New High-Fit Opportunities"}</Count>} sub={v ? (v.noStrongMatches ? `No new ${v.minScore}+ matches today; the best still open` : `Scored ${v.minScore}+ against your resume. Open one to see the fit.`) : undefined} icon="spark" className="xl:col-span-7" action={<Link href="/jobs?sort=score" className="link text-[13px]">All in Discover →</Link>}>
-          {v?.opportunities.length ? <div>{v.opportunities.map((o) => <OppRow key={o.id} o={o} />)}</div> : <Empty>{v ? `No open role scores ${v.minScore}+ right now.` : "Today's briefing hasn't run yet."}</Empty>}
-        </Card>
-        <div className="flex flex-col gap-6 xl:col-span-5">
-          <Card title={<Count n={changes.items.length}>What Changed</Count>} sub="Applications, last 14 days" icon="arrows" tone="violet">
-            <Changes items={changes.items} logged={changes.logged} outlook={!!mail} checked={mail?.lastSyncAt ?? null} />
+      {/* Left: new roles, then job and company updates. Right: What Changed runs the full height of the left side, scrolling past that. */}
+      <div className="mb-6 grid grid-cols-1 gap-6 xl:grid-cols-12">
+        <div className="flex flex-col gap-6 xl:col-span-7">
+          <Card title={<Count n={v?.opportunities.length ?? 0}>{v?.noStrongMatches ? "Best Open Roles" : "New High-Fit Opportunities"}</Count>} sub={v ? (v.noStrongMatches ? `No new ${v.minScore}+ matches today; the best still open` : `Scored ${v.minScore}+ against your resume. Open one to see the fit.`) : undefined} icon="spark" action={<Link href="/jobs?sort=score" className="link text-[13px]">All in Discover →</Link>}>
+            {v?.opportunities.length ? <div>{v.opportunities.map((o) => <OppRow key={o.id} o={o} />)}</div> : <Empty>{v ? `No open role scores ${v.minScore}+ right now.` : "Today's briefing hasn't run yet."}</Empty>}
           </Card>
           {v && (v.changes.length > 0 || v.news.length > 0) && (
             <Card title={<Count n={v.changes.length + v.news.length}>Job and Company Updates</Count>} icon="news" tone="sky">
-              <div className="max-h-[26rem] overflow-y-auto"><ChangeList items={v.changes} />{v.news.length > 0 && <div className={v.changes.length ? "mt-2 border-t border-ink-line pt-1" : ""}><NewsList items={v.news} /></div>}</div>
+              <ChangeList items={v.changes} />{v.news.length > 0 && <div className={v.changes.length ? "mt-2 border-t border-ink-line pt-1" : ""}><NewsList items={v.news} /></div>}
             </Card>
           )}
         </div>
+        <Card title={<Count n={changes.items.length}>What Changed</Count>} sub="Applications, last 14 days" icon="arrows" tone="violet" className="flex flex-col xl:col-span-5 xl:min-h-[32rem] [&>div:last-child]:relative [&>div:last-child]:flex-1">
+          <div className="xl:absolute xl:inset-0 xl:overflow-y-auto xl:p-5">
+            <Changes items={changes.items} logged={changes.logged} outlook={!!mail} checked={mail?.lastSyncAt ?? null} />
+          </div>
+        </Card>
       </div>
 
       {v && (
@@ -235,8 +238,7 @@ function Changes({ items, logged, outlook, checked }: { items: FeedItem[]; logge
   );
   return (
     <div>
-      {items.length ? <ul className="space-y-0.5">{items.slice(0, 6).map(row)}</ul> : <p className="text-sm text-ink-3">No status changes in the last two weeks.</p>}
-      {items.length > 6 && <More label={`Show ${items.length - 6} more`}><ul className="space-y-0.5">{items.slice(6).map(row)}</ul></More>}
+      {items.length ? <ul className="space-y-0.5">{items.map(row)}</ul> : <p className="text-sm text-ink-3">No status changes in the last two weeks.</p>}
       {logged.length > 0 && (
         <More label={`Emails on ${logged.length} more application${logged.length === 1 ? "" : "s"} with no status change${checked ? ` · Outlook synced ${ago(checked)}` : ""}`} icon>
           <ul className="space-y-0.5">{logged.map((e) => <Row key={e.id} href={e.appId ? `/applications/${e.appId}` : undefined} company={e.company ?? undefined} title={`${e.company?.name ?? e.from}: ${e.label}${e.undone ? " (undone)" : ""}`} sub={[`“${e.subject}”`, ago(e.at), e.more ? `+${e.more} more email${e.more === 1 ? "" : "s"}` : null].filter(Boolean).join(" · ")} small />)}</ul>

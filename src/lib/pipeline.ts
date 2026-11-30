@@ -33,7 +33,7 @@ export async function pipelineDashboard(db: PrismaClient, now = new Date()) {
     db.task.findMany({ where: { done: false, dueAt: { lte: new Date(now.getTime() + 7 * 86400_000) }, OR: [{ applicationId: null }, { application: OPEN }] }, include: { application: { include: { company: { select: { name: true, logoUrl: true } } } }, contact: { select: { id: true, firstName: true, lastName: true, companyName: true } } }, orderBy: { dueAt: "asc" }, take: 30 }),
     db.application.findMany({ where: { interviewAt: { gte: now } }, include: { company: { select: { name: true, logoUrl: true } } }, orderBy: { interviewAt: "asc" }, take: 8 }),
     db.application.findMany({ where: { AND: [OPEN, { applied: true }, { updatedAt: { lt: quietSince } }] }, include: { company: { select: { name: true, logoUrl: true } } }, orderBy: { updatedAt: "asc" }, take: 6 }),
-    db.stageChange.findMany({ where: { at: { gte: twoWeeksAgo } }, include: { application: { include: { company: { select: { name: true, logoUrl: true } } } } }, orderBy: { at: "desc" }, take: 30 }),
+    db.stageChange.findMany({ where: { at: { gte: twoWeeksAgo } }, include: { application: { include: { company: { select: { name: true, logoUrl: true } } } } }, orderBy: { at: "desc" }, take: 80 }),
   ]);
   const board = await db.application.findMany({ where: { stage: { notIn: ["ON_HOLD"] } }, select: { id: true, stage: true, company: { select: { name: true, logoUrl: true } } }, orderBy: { updatedAt: "desc" } });
   const weeks: { week: string; applied: number; moves: number }[] = [];
