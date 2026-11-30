@@ -15,7 +15,7 @@ const days = (s: string, now: number) => Math.max(0, Math.floor((now - new Date(
 const short = (s: string) => new Date(s).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/Phoenix" });
 
 /**
- * The Applications board: one lane per stage group, empty lanes folded down to a slim drop zone, and long lanes cut
+ * The Applications board: one lane per stage group, every lane the same width (empty ones say so; Nov 30 she disliked folded slim lanes), and long lanes cut
  * to the first few cards. Drag a card (or use its stage menu on a touch screen) to move it. Clicking a card opens it
  * in the side panel.
  */
@@ -56,12 +56,12 @@ export default function Kanban({ groups, cards, options, menus = false }: { grou
           return (
             <section key={g.key} aria-label={`${g.label}, ${col.length}`}
               onDragOver={(e) => { e.preventDefault(); if (over !== g.key) setOver(g.key); }} onDragLeave={() => setOver(null)} onDrop={() => dragged && move(dropStage(g, dragged.stage))}
-              className={`min-w-0 overflow-hidden rounded-card border bg-brand-50/70 transition ${target ? "border-brand-500 bg-brand-100/70" : "border-[#ddd4ff]"} ${empty ? "xl:w-16 xl:shrink-0" : "xl:flex-1"}`}>
-              <header title={g.hint} className={`flex items-center justify-between gap-2 px-3 py-2.5 text-white ${LANE_FILL[g.key] ?? LANE_FILL.applied} ${empty ? "xl:h-full xl:min-h-[160px] xl:flex-col xl:justify-start xl:px-0 xl:py-3" : ""}`}>
-                <h2 className={`text-[14px] font-semibold text-white ${empty ? "xl:[writing-mode:vertical-rl]" : ""}`}>{g.label}</h2>
-                <span className={`rounded-full bg-white/25 px-2 py-0.5 text-[12px] font-semibold tabular-nums text-white ${empty ? "xl:order-first" : ""}`}>{col.length}</span>
+              className={`min-w-0 overflow-hidden rounded-card border bg-brand-50/70 transition ${target ? "border-brand-500 bg-brand-100/70" : "border-[#ddd4ff]"} xl:min-w-0 xl:flex-1 xl:basis-0`}>
+              <header title={g.hint} className={`flex min-h-[52px] items-center justify-between gap-2 px-3 py-2 text-white ${LANE_FILL[g.key] ?? LANE_FILL.applied}`}>
+                <h2 className="text-[14px] font-semibold leading-tight text-white">{g.label}</h2>
+                <span className="shrink-0 rounded-full bg-white/25 px-2 py-0.5 text-[12px] font-semibold tabular-nums text-white">{col.length}</span>
               </header>
-              {empty ? <p className="px-3 py-3 text-[13px] text-ink-3 xl:hidden">{drag ? "Drop here" : "None right now"}</p> : (
+              {empty ? <p className="px-3 py-4 text-center text-[13px] text-ink-3">{drag ? "Drop here" : "None right now"}</p> : (
                 <ol className="space-y-2 p-2">
                   {shown.map((c) => {
                     const overdue = !!c.due && now > 0 && new Date(c.due).getTime() < now;
