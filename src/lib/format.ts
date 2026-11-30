@@ -14,10 +14,14 @@ export function ago(d: Date | string | null | undefined) {
 // Stages she works with. Researching, Prioritized and Resume in Preparation were folded into Ready to Apply (2026-10-29).
 export const STAGES = [
   ["READY_TO_APPLY", "Ready to Apply"],
-  ["APPLIED", "Applied"], ["RECRUITER_CONTACT", "Recruiter Contact"], ["HIRING_MANAGER", "Hiring Manager Engagement"], ["INTERVIEWING", "Interviewing"],
+  ["APPLIED", "Applied"], ["RECRUITER_CONTACT", "Recruiter Interview"], ["HIRING_MANAGER", "Hiring Manager Interview"], ["INTERVIEWING", "Interviewing"],
   ["FINAL_INTERVIEW", "Final Interview"], ["OFFER", "Offer"], ["ACCEPTED", "Accepted"], ["REJECTED", "Rejected"], ["WITHDRAWN", "Withdrawn"], ["ON_HOLD", "On Hold"],
 ] as const;
 export type StageKey = (typeof STAGES)[number][0];
+/** Stages she no longer picks (Nov 30): Withdrawn and On Hold. Old applications keep them and show under Rejected. */
+export const RETIRED_STAGES = ["WITHDRAWN", "ON_HOLD"];
+/** Stage dropdown choices: every current stage, plus the application's own retired stage so the dropdown still shows it. */
+export const stageChoices = (current?: string) => STAGES.filter(([k]) => !RETIRED_STAGES.includes(k) || k === current).map(([k, l]) => [k, l] as [string, string]);
 export const STAGE_LABEL = { RESEARCHING: "Ready to Apply", PRIORITIZED: "Ready to Apply", RESUME_PREP: "Ready to Apply", ...Object.fromEntries(STAGES) } as Record<StageKey | "RESEARCHING" | "PRIORITIZED" | "RESUME_PREP", string>;
 /**
  * One colour per kind of status, used for every status pill (redesign, Nov 28): purple = in progress, green = good news,

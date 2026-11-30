@@ -4,7 +4,7 @@ import { prisma } from "@/lib/db";
 import { Logo, StagePill } from "@/components/ui";
 import AutoField from "@/components/AutoField";
 import DrawerKeys from "@/components/DrawerKeys";
-import { date, dateTime, STAGE_LABEL, STAGES } from "@/lib/format";
+import { date, dateTime, STAGE_LABEL, stageChoices } from "@/lib/format";
 
 /**
  * An application opened from the board or table, in a side panel: where it stands, what's next (editable here),
@@ -64,7 +64,7 @@ export default async function ApplicationDrawer({ id, closeHref }: { id: string;
 
           <Block title="Status">
             <div className="grid gap-3 sm:grid-cols-3">
-              <AutoField endpoint={ep} field="stage" type="select" label="Stage" value={a.stage} options={STAGES.map(([k, l]) => [k, l])} refresh />
+              <AutoField endpoint={ep} field="stage" type="select" label="Stage" value={a.stage} options={stageChoices(a.stage)} refresh />
               <AutoField endpoint={ep} field="priority" type="select" label="My priority" value={a.priority?.toString() ?? ""} options={[["", "—"], ["1", "1 · Highest"], ["2", "2"], ["3", "3"], ["4", "4"], ["5", "5 · Lowest"]]} refresh />
               <AutoField endpoint={ep} field="interviewAt" type="datetime" label="Next interview" value={a.interviewAt?.toISOString()} refresh />
             </div>

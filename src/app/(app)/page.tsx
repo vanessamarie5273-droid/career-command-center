@@ -176,7 +176,8 @@ function InterviewRow({ x, prep }: { x: AgendaItem; prep?: NonNullable<BriefingC
 /** The funnel as one row of clickable stage tiles, left to right, with a few company logos in each. */
 function Pipeline({ f }: { f: Awaited<ReturnType<typeof pipelineDashboard>>["funnel"] }) {
   const max = Math.max(1, ...f.stages.map((s) => s.count));
-  const closed = f.closed.filter((c) => c.count);
+  // Withdrawn is retired (Nov 30): those applications count under Rejected here, as they do on the board.
+  const closed = [f.closed.find((c) => c.key === "ACCEPTED")!, { key: "REJECTED" as const, count: f.closed.filter((c) => c.key !== "ACCEPTED").reduce((n, c) => n + c.count, 0) }].filter((c) => c.count);
   return (
     <Card title="Pipeline" sub="Open applications by stage" icon="board" className="mb-6" action={<Link href="/applications" className="link text-[13px]">Open board →</Link>}>
       <div>
@@ -186,7 +187,7 @@ function Pipeline({ f }: { f: Awaited<ReturnType<typeof pipelineDashboard>>["fun
             return (
               <li key={s.key} className="relative">
                 <Link href={s.key === "READY_TO_APPLY" ? "/apply" : table(`stage=${s.key}`)} className={`group flex h-full flex-col rounded-lg px-3 pb-3 pt-2.5 transition hover:bg-violet-100 ${box}`}>
-                  <span className="truncate text-[14px] font-semibold text-slate-600">{s.label}</span>
+                  <span className="text-[14px] font-semibold leading-tight text-slate-600">{s.label}</span>
                   <span className={`mt-0.5 text-[30px] font-semibold leading-tight tabular-nums ${s.count ? "text-ink" : "text-violet-300"}`}>{s.count}</span>
                   <span className="mt-2 flex min-h-[22px] items-center">
                     {s.logos.map((c, j) => <span key={c.name} className={`rounded-md ring-2 ring-white ${j ? "-ml-1" : ""}`} title={c.name}><Logo src={c.logoUrl} name={c.name} size={22} /></span>)}

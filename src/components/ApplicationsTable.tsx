@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { Application, Company, Job } from "@prisma/client";
 import { Logo } from "@/components/ui";
 import AutoField from "@/components/AutoField";
-import { STAGES, date } from "@/lib/format";
+import { stageChoices, date } from "@/lib/format";
 
 export type AppRow = Application & { company: Company; job: Job | null; resume: { name: string } | null; stageHistory?: { at: Date }[] };
 
@@ -28,7 +28,7 @@ export default function ApplicationsTable({ apps, detail }: { apps: AppRow[]; de
                 <Link href={detail ? detail(a.id) : `/applications/${a.id}`} scroll={!detail} className="inline-flex items-center gap-2 font-semibold text-ink hover:text-brand-700 hover:underline"><Logo src={a.company.logoUrl} name={a.company.name} size={20} />{a.title}</Link>
                 <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[13px] text-ink-3">{a.company.name}{a.priority != null && <span className={`chip ${a.priority <= 2 ? "tone-bad" : "tone-closed"}`} title="Your priority, 1 is highest">P{a.priority}</span>}</div>
               </td>
-              <td className="min-w-[130px] sm:min-w-[150px]"><AutoField endpoint={ep} field="stage" type="select" value={a.stage} options={STAGES.map(([k, l]) => [k, l])} refresh /></td>
+              <td className="min-w-[130px] sm:min-w-[150px]"><AutoField endpoint={ep} field="stage" type="select" value={a.stage} options={stageChoices(a.stage)} refresh /></td>
               <td className="hidden whitespace-nowrap text-[13px] xl:table-cell"><span title={`In this stage since ${date(since)}`}>{daysSince(since, now)}d in stage</span><div className="text-ink-3" title={`Last change ${date(a.updatedAt)}`}>active {daysSince(a.updatedAt, now) ? `${daysSince(a.updatedAt, now)}d ago` : "today"}</div></td>
               <td className="hidden min-w-[180px] md:table-cell"><AutoField endpoint={ep} field="nextAction" value={a.nextAction} placeholder="e.g. Follow up with recruiter" /></td>
               <td className={`hidden min-w-[140px] xl:table-cell ${overdue ? "[&_input]:border-rose-300 [&_input]:text-rose-700" : ""}`}><AutoField endpoint={ep} field="nextActionDue" type="date" value={a.nextActionDue?.toISOString()} /></td>
