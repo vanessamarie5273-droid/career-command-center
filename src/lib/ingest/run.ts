@@ -85,6 +85,20 @@ export function jobChanges(old: Comparable, next: Comparable): string[] {
   return out;
 }
 
+/** A posting not seen for this long no longer leads its job, so another one takes over (Google gives a role a new id
+ *  most days; a board can drop one of a req's cities). */
+export const LEAD_STALE_HOURS = 36;
+type SourceLike = { provider: string; externalId: string; url?: string | null; firstSeenAt: Date; lastSeenAt: Date };
+/** The posting whose title, location and pay a job shows: of those seen lately, the employer's own before Google Jobs,
+ *  then the one the job shows now (its link), then the one found first. Fixed from one refresh to the next, whatever
+ *  order the board lists them in. */
+export function leadSource<T extends SourceLike>(sources: T[], now: Date, shownUrl?: string | null): T | undefined {
+  const fresh = sources.filter((s) => now.getTime() - s.lastSeenAt.getTime() <= LEAD_STALE_HOURS * 3600_000);
+  const shown = (s: T) => (shownUrl && s.url === shownUrl ? 0 : 1);
+  return (fresh.length ? fresh : sources).sort((a, b) =>
+    Number(a.provider === "GOOGLE_JOBS") - Number(b.provider === "GOOGLE_JOBS") || shown(a) - shown(b) || a.firstSeenAt.getTime() - b.firstSeenAt.getTime() || a.externalId.localeCompare(b.externalId))[0];
+}
+
 /** Persist one posting with cross-source deduplication. Returns what happened. */
 export async function upsertPosting(db: PrismaClient, company: Company, p: RawPosting, now: Date): Promise<"created" | "updated" | "verified"> {
   let data = buildJobData(company, p);
@@ -101,6 +115,19 @@ export async function upsertPosting(db: PrismaClient, company: Company, p: RawPo
     if (existingSource) await db.jobSource.update({ where: { id: existingSource.id }, data: { lastSeenAt: now } });
     else await db.jobSource.create({ data: { jobId: job.id, provider: p.provider, externalId: p.externalId, url: p.applyUrl, firstSeenAt: now, lastSeenAt: now } });
     return "verified";
+  }
+  // One opening read from several postings (Jobgether and Nexthink list one req under six cities; a role merged from
+  // two copies) used to take each posting's title, location and pay in turn, logging "Updated" for every swap, every
+  // refresh (Nov 30). Only the job's lead posting updates it now; the others count as sightings.
+  if (job && job.status !== "CLOSED") {
+    const sources = await db.jobSource.findMany({ where: { jobId: job.id }, select: { id: true, provider: true, externalId: true, url: true, firstSeenAt: true, lastSeenAt: true } });
+    const me = existingSource ? { ...existingSource, url: p.applyUrl, lastSeenAt: now } : { id: "", provider: p.provider, externalId: p.externalId, url: p.applyUrl, firstSeenAt: now, lastSeenAt: now };
+    if (leadSource([...sources.filter((s) => s.id !== me.id), me], now, job.applyUrl) !== me) {
+      if (existingSource) await db.jobSource.update({ where: { id: existingSource.id }, data: { lastSeenAt: now } });
+      else await db.jobSource.create({ data: { jobId: job.id, provider: p.provider, externalId: p.externalId, url: p.applyUrl, firstSeenAt: now, lastSeenAt: now } });
+      await db.job.update({ where: { id: job.id }, data: { lastVerifiedAt: now } });
+      return "verified";
+    }
   }
   const scored = applyScore(data, company, job?.firstSeenAt ?? now);
   if (!job) {

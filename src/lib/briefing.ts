@@ -1,4 +1,5 @@
 import type { Prisma, PrismaClient } from "@prisma/client";
+import { collapseChanges } from "./changeFeed";
 import { ACTIVE_APPLICATION_STAGES, RESPONDED_STAGES } from "./metrics";
 import { alertAddress, deliver } from "./notify";
 import { effectiveScore, effectiveTier } from "./scoring";
@@ -134,9 +135,10 @@ export async function buildBriefing(db: PrismaClient, now = new Date(), opts: { 
   // ---- Changes to tracked jobs (applied, saved or starred)
   const tracked = await db.job.findMany({ where: { OR: [{ applications: { some: { stage: { notIn: ["REJECTED", "WITHDRAWN"] } } } }, { favorite: true }] }, select: { id: true } });
   const jobEvents = await db.jobEvent.findMany({ where: { jobId: { in: tracked.map((t) => t.id) }, at: { gte: changeSince }, kind: { in: ["updated", "reopened", "closed"] } }, include: { job: { include: { company: true } } }, orderBy: { at: "desc" } });
-  const changes: TrackedChange[] = jobEvents
+  // One entry per posting, with its net change; a change undone within the window is no change (Nov 30).
+  const changes: TrackedChange[] = collapseChanges(jobEvents
     .filter((e) => e.kind !== "updated" || (e.detail && !/^Merged duplicate/.test(e.detail)))
-    .map((e) => ({ kind: e.kind === "closed" ? "closed" : e.kind === "reopened" ? "reposted" : /Pay/.test(e.detail ?? "") ? "pay" : /qualifications|clearance|Travel/.test(e.detail ?? "") ? "requirements" : "other", title: e.job.title, company: e.job.company.name, detail: e.kind === "closed" ? "Posting removed by the employer" : e.detail ?? "Posting updated", at: e.at.toISOString(), href: `${base}/jobs/${e.jobId}` }) as TrackedChange);
+    .map((e) => ({ kind: e.kind === "closed" ? "closed" : e.kind === "reopened" ? "reposted" : /Pay/.test(e.detail ?? "") ? "pay" : /qualifications|clearance|Travel/.test(e.detail ?? "") ? "requirements" : "other", title: e.job.title, company: e.job.company.name, detail: e.kind === "closed" ? "Posting removed by the employer" : e.detail ?? "Posting updated", at: e.at.toISOString(), href: `${base}/jobs/${e.jobId}` }) as TrackedChange));
 
   // ---- Application progress, confirmed vs assumed
   const item = (a: (typeof apps)[number], status: string, confirmed: boolean, basis: string, days: number): ProgressItem => ({ title: a.title, company: a.company.name, logo: a.company.logoUrl, stage: STAGE_LABEL[a.stage], days, status, confirmed, basis, href: appHref(a.id) });
