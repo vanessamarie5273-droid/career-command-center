@@ -10,6 +10,7 @@ import { tidyAction } from "@/lib/pipeline";
 import { CLOSED_GROUPS, CLOSED_VIEW_STAGES, laneOrder, OPEN_GROUPS, stageOptions } from "@/lib/stageGroups";
 import NewApplication from "@/components/NewApplication";
 import ApplicationsTable from "@/components/ApplicationsTable";
+import { toTableRow } from "@/lib/appTable";
 import ApplicationDrawer from "@/components/ApplicationDrawer";
 
 export const metadata = { title: "Applications" };
@@ -80,7 +81,7 @@ export default async function Applications({ searchParams }: { searchParams: Pro
             inStageSince: (a.stageHistory[0]?.at ?? a.appliedAt ?? a.createdAt).toISOString(), lastActivity: a.updatedAt.toISOString(), interviewAt: a.interviewAt?.toISOString() ?? null,
           }))} />
       ) : (
-        <div className="card overflow-hidden"><ApplicationsTable apps={apps} detail={(id) => qs({ app: id })} /></div>
+        <div className="card overflow-hidden"><ApplicationsTable rows={apps.map(toTableRow)} detailHref={qs({ app: "__APP__" })} filters storageKey={`apps-table:${closed ? "closed" : "open"}`} /></div>
       )}
       {closed && <p className="mt-3 text-[13px] text-ink-3">{STAGE_LABEL.ACCEPTED} is only reachable from {STAGE_LABEL.OFFER}. Move a card back to an open stage from its stage menu.</p>}
       {p.app && <ApplicationDrawer id={p.app} closeHref={qs({ app: "" })} />}

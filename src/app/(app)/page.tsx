@@ -6,6 +6,7 @@ import { Card, Empty, Logo, Icon, StagePill, type IconName } from "@/components/
 import ApplicationSearch from "@/components/ApplicationSearch";
 import Gem from "@/components/Gem";
 import ApplicationsTable from "@/components/ApplicationsTable";
+import { toTableRow } from "@/lib/appTable";
 import { STAGE_LABEL, ago, date, dateTime } from "@/lib/format";
 import type { BriefingContent } from "@/lib/briefing";
 import { BriefingButton } from "@/components/AlertWidgets";
@@ -64,7 +65,7 @@ export default async function CommandCenter({ searchParams }: { searchParams: Pr
 
       {found && (
         <Card title={`${found.length === 50 ? "First 50" : found.length} application${found.length === 1 ? "" : "s"} for ${SEARCH_BY[by].toLowerCase()} ${looked}`} icon="search" className="mb-6" action={<Link href="/" className="text-[13px] link">Clear search</Link>}>
-          {found.length ? <ApplicationsTable apps={found} /> : <Empty>No application matches. {by === "date" ? "Only applications marked applied have a date applied." : "Try part of the name."}</Empty>}
+          {found.length ? <ApplicationsTable rows={found.map(toTableRow)} /> : <Empty>No application matches. {by === "date" ? "Only applications marked applied have a date applied." : "Try part of the name."}</Empty>}
         </Card>
       )}
 
