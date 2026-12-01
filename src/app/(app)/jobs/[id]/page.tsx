@@ -57,7 +57,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
 
       <div className="grid lg:grid-cols-3 gap-4">
         <div className="lg:col-span-2 space-y-4">
-          <Card title="Why this score" action={<span className="text-[13px] text-slate-500">AI score {j.score ?? "—"} · {j.tier ? TIER_LABEL[j.tier] : ""}</span>}>
+          <Card title="Why this score" icon="spark" action={<span className="text-[13px] text-slate-500">AI score {j.score ?? "—"} · {j.tier ? TIER_LABEL[j.tier] : ""}</span>}>
             <div className="space-y-3">
               {(Object.keys(WEIGHTS) as Criterion[]).map((c) => {
                 const pts = breakdown[c] ?? 0;
@@ -74,7 +74,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
             <p className="mt-4 text-[13px] text-slate-500">Company market position and equity upside are AI assessments of the company, not facts. Compensation counts as known only when the employer publishes it.</p>
           </Card>
           {(j.requiredQuals || j.preferredQuals) && (
-            <Card title="Qualifications">
+            <Card title="Qualifications" icon="check" tone="emerald">
               <div className="grid md:grid-cols-2 gap-4 text-sm">
                 <div><div className="label">Required</div><pre className="whitespace-pre-wrap font-sans text-slate-700">{j.requiredQuals || "Not separated in posting"}</pre></div>
                 <div><div className="label">Preferred</div><pre className="whitespace-pre-wrap font-sans text-slate-700">{j.preferredQuals || "None listed separately"}</pre></div>
@@ -83,13 +83,13 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
           )}
           <ApplicationKit jobId={j.id} resumes={resumes.filter((r) => !r.isTailored)} kits={JSON.parse(JSON.stringify(kits)) as KitRow[]} configured={assistantConfigured()} />
           <ResumeMatch jobId={j.id} resumes={libraryOnly(resumes, await kitDocIds(prisma), kits.map((k) => k.resumeDocId))} />
-          <Card title="Job description (as published)">
+          <Card title="Job description (as published)" icon="news" tone="slate">
             {j.description ? <div className="prose-sm max-w-none text-sm leading-relaxed text-slate-700 [&_h1]:font-semibold [&_h2]:font-semibold [&_h3]:font-semibold [&_h2]:mt-4 [&_h3]:mt-3 [&_li]:ml-5 [&_li]:list-disc [&_p]:my-2" dangerouslySetInnerHTML={{ __html: sanitize(j.description) }} /> : <pre className="whitespace-pre-wrap font-sans text-sm">{j.descriptionText || "No description captured."}</pre>}
           </Card>
         </div>
         <div className="space-y-4">
           {j.manual && (j.notes || j.foundUrl || j.referrer || !posted) && (
-            <Card title="How you found it">
+            <Card title="How you found it" icon="search" tone="sky">
               <dl className="grid grid-cols-[110px_1fr] gap-y-2 text-sm">
                 {via && <><dt className="muted">Source</dt><dd>{foundViaLabel(via.provider)}</dd></>}
                 {j.referrer && <><dt className="muted">Mentioned by</dt><dd>{j.referrer.linkedinUrl ? <a className="link" href={j.referrer.linkedinUrl} target="_blank" rel="noopener noreferrer">{j.referrer.firstName} {j.referrer.lastName} ↗</a> : <>{j.referrer.firstName} {j.referrer.lastName}</>}{j.referrer.title && <div className="text-[13px] text-slate-500">{j.referrer.title}</div>}</dd></>}
@@ -99,7 +99,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
               {!posted && <p className="mt-3 text-[13px] text-slate-500">Once it&apos;s posted under the same title and location, the job feed (or adding it again with the link) fills in the posting here instead of making a copy.</p>}
             </Card>
           )}
-          <Card title="Role facts">
+          <Card title="Role facts" icon="briefcase" tone="violet">
             <dl className="grid grid-cols-[110px_1fr] gap-y-2 text-sm">
               <dt className="muted">Location</dt><dd>{j.location || "—"}</dd>
               <dt className="muted">Arrangement</dt><dd>{j.workArrangement}</dd>
@@ -115,7 +115,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
               <dt className="muted">Relocation</dt><dd className="text-[13px]">{j.relocationNotes || "Not stated"}</dd>
             </dl>
           </Card>
-          <Card title="Compensation" action={<FactTag type={j.compFactType} />}>
+          <Card title="Compensation" icon="dollar" tone="gold" action={<FactTag type={j.compFactType} />}>
             {pub || base ? (
               <dl className="grid grid-cols-[110px_1fr] gap-y-2 text-sm">
                 {pub && <><dt className="muted">OTE</dt><dd className="font-semibold">{pub}</dd></>}
@@ -126,11 +126,11 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
               </dl>
             ) : <p className="text-sm text-slate-500">The employer has not published pay for this role. No estimate is shown here; record recruiter-provided figures on the application.</p>}
           </Card>
-          <Card title="Your ranking override"><OverrideControl id={j.id} tier={j.overrideTier} score={j.overrideScore} note={j.overrideNote} aiScore={j.score} aiTier={j.tier} favorite={j.favorite} dismissed={j.dismissed} /></Card>
-          <Card title="Sources">
+          <Card title="Your ranking override" icon="trend" tone="amber"><OverrideControl id={j.id} tier={j.overrideTier} score={j.overrideScore} note={j.overrideNote} aiScore={j.score} aiTier={j.tier} favorite={j.favorite} dismissed={j.dismissed} /></Card>
+          <Card title="Sources" icon="globe" tone="sky">
             <ul className="space-y-2 text-sm">{j.sources.map((s) => <li key={s.id}>{s.url ? <a href={s.url} target="_blank" rel="noopener noreferrer" className="link">{s.externalId.startsWith("manual:") ? foundViaLabel(s.provider) : `${s.provider.toLowerCase()} posting`} ↗</a> : <span>{foundViaLabel(s.provider)} (added by you)</span>}<div className="text-[13px] text-slate-500">first seen {dateTime(s.firstSeenAt)} · last seen {dateTime(s.lastSeenAt)}</div></li>)}</ul>
           </Card>
-          <Card title="History">
+          <Card title="History" icon="clock" tone="slate">
             <ul className="space-y-1.5 text-[13px]">{j.events.map((e) => <li key={e.id}><span className="font-medium capitalize">{e.kind}</span> · {dateTime(e.at)}{e.detail ? <div className="text-slate-500">{e.detail}</div> : null}</li>)}</ul>
           </Card>
         </div>

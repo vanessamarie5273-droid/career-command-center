@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { Card } from "@/components/ui";
 import { KIT_LABEL, KIT_PARTS, type KitChecks, type KitPart, type KitParts } from "@/lib/kitParts";
 
 type Fix = { busy?: boolean; err?: string; find?: string; replace?: string; why?: string };
@@ -93,7 +94,7 @@ export default function ApplicationKit({ jobId, resumes, kits: initial, configur
         </ul>
       ) : <p className="text-[13px] text-emerald-700">✓ Passes the language and fact checks.</p>}
       {draft == null ? (
-        <pre className="max-h-[560px] overflow-auto rounded-lg bg-slate-50 p-4 text-[14px] leading-relaxed whitespace-pre-wrap font-sans text-slate-800">{kit.parts[tab]}</pre>
+        <pre className="max-h-[560px] overflow-auto rounded-lg bg-[#f6d6fb]/70 p-4 text-[14px] leading-relaxed whitespace-pre-wrap font-sans text-slate-800">{kit.parts[tab]}</pre>
       ) : (
         <textarea className="input min-h-[420px] text-[14px] leading-relaxed" value={draft} onChange={(e) => setDraft(e.target.value)} aria-label={`Edit ${KIT_LABEL[tab]}`} />
       )}
@@ -118,10 +119,9 @@ export default function ApplicationKit({ jobId, resumes, kits: initial, configur
   );
   if (embedded) return <div className="space-y-3 text-sm">{err && <p className="text-red-700">{err}</p>}{review}</div>;
   return (
-    <section id="kit" className="card scroll-mt-4 border-gold-500/50">
-      <div className="card-h"><h2 className="card-t">Application Kit</h2>{kit && <span className="text-[13px] text-slate-500">Built {dateTime(kit.createdAt)}</span>}</div>
-      <div className="px-5 pb-5 space-y-3 text-sm">
-        <p className="text-slate-600">One click writes a tailored resume, a Why Me letter, a point of view with a 30-60-90 plan, notes for each person on the hiring team, and copy-ready form answers. It uses only facts from your resume; the checks flag anything that is not there and any language your brief rules out.</p>
+    <Card id="kit" title="Application Kit" icon="gift" tone="gold" className="scroll-mt-4" action={kit && <span className="text-[13px] text-ink-3">Built {dateTime(kit.createdAt)}</span>}>
+      <div className="space-y-3 text-sm">
+        <p className="text-ink-2">One click writes a tailored resume, a Why Me letter, a point of view with a 30-60-90 plan, notes for each person on the hiring team, and copy-ready form answers. It uses only facts from your resume; the checks flag anything that is not there and any language your brief rules out.</p>
         {!configured ? <p className="text-amber-700">Add ANTHROPIC_API_KEY to the web service to turn this on.</p> : resumes.length === 0 ? <p className="muted">Upload your resume in the <Link className="link" href="/documents">Resume Library</Link> first.</p> : (
           <div className="flex flex-wrap items-center gap-2">
             <select className="input max-w-xs" value={docId} onChange={(e) => setDocId(e.target.value)}><option value="">Base resume: newest original</option>{resumes.map((r) => <option key={r.id} value={r.id}>{r.name}{r.version ? ` (${r.version})` : ""}</option>)}</select>
@@ -132,6 +132,6 @@ export default function ApplicationKit({ jobId, resumes, kits: initial, configur
         {err && <p className="text-red-700">{err}</p>}
         {review}
       </div>
-    </section>
+    </Card>
   );
 }

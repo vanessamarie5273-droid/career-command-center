@@ -45,7 +45,7 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
         <Logo src={a.company.logoUrl} name={a.company.name} size={44} />
         <div className="flex-1 min-w-[240px]">
           <div className="text-sm text-slate-500"><Link className="link" href={`/companies/${a.company.id}`}>{a.company.name}</Link>{a.job && <> · <Link className="link" href={`/jobs/${a.job.id}`}>job record</Link> · <Link className="link" href={`/jobs/${a.job.id}#kit`}>Application Kit</Link></>}</div>
-          <AutoField endpoint={ep} field="title" value={a.title} className="mt-1 max-w-xl [&_input]:text-xl [&_input]:font-semibold [&_input]:border-transparent [&_input]:px-0 [&_input:hover]:border-slate-300" />
+          <AutoField endpoint={ep} field="title" value={a.title} className="mt-1 max-w-xl [&_input]:text-xl [&_input]:font-semibold [&_input]:border-transparent [&_input]:bg-transparent [&_input]:px-0 [&_input:hover]:border-brand-300" />
           {a.job && <div className="mt-1 flex items-center gap-2"><TierBadge tier={effectiveTier(a.job)} /><ScorePill score={effectiveScore(a.job)} confidence={a.job.confidence} />{a.job.status === "CLOSED" && <span className="chip bg-red-50 text-red-700">Posting closed {date(a.job.closedAt)}</span>}</div>}
         </div>
         <div className="flex items-center gap-2">
@@ -56,7 +56,7 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
 
       <div className="grid lg:grid-cols-3 gap-4">
         <div className="lg:col-span-2 space-y-4">
-          <Card title="Status">
+          <Card title="Status" icon="board">
             <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
               <AutoField endpoint={ep} field="stage" type="select" label="Stage" value={a.stage} options={stageChoices(a.stage)} refresh />
               <AutoField endpoint={ep} field="applied" type="checkbox" label="Applied" value={a.applied} className="pb-2" />
@@ -67,7 +67,7 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
               <AutoField endpoint={ep} field="priority" type="select" label="My priority" value={a.priority?.toString() ?? ""} options={[["", "—"], ["1", "1 · Highest"], ["2", "2"], ["3", "3"], ["4", "4"], ["5", "5 · Lowest"]]} />
             </div>
           </Card>
-          <Card title="Submitted materials">
+          <Card title="Submitted materials" icon="doc" tone="sky">
             <div className="grid sm:grid-cols-2 gap-3">
               <AutoField endpoint={ep} field="resumeId" type="select" label="Resume version submitted" value={a.resumeId ?? ""} options={resumes} />
               <AutoField endpoint={ep} field="coverLetterId" type="select" label="Cover letter submitted" value={a.coverLetterId ?? ""} options={covers} />
@@ -78,7 +78,7 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
               <AttachDocument applicationId={a.id} />
             </div>
           </Card>
-          <Card title="People & networking">
+          <Card title="People & networking" icon="people" tone="emerald">
             <div className="grid sm:grid-cols-2 gap-3">
               <AutoField endpoint={ep} field="recruiterName" label="Recruiter" value={a.recruiterName} />
               <AutoField endpoint={ep} field="hiringManagerName" label="Hiring manager" value={a.hiringManagerName} />
@@ -103,22 +103,22 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
             </Card>
           )}
           <InterviewPrep applicationId={a.id} preps={JSON.parse(JSON.stringify(preps)) as PrepRow[]} configured={assistantConfigured()} outlook={outlook} />
-          <Card title="Interview notes"><AutoField endpoint={ep} field="interviewNotes" type="textarea" rows={6} value={a.interviewNotes} placeholder="Who you met, questions asked, signals, next steps" /></Card>
-          <Card title="Notes & activity">
+          <Card title="Interview notes" icon="calendar" tone="violet"><AutoField endpoint={ep} field="interviewNotes" type="textarea" rows={6} value={a.interviewNotes} placeholder="Who you met, questions asked, signals, next steps" /></Card>
+          <Card title="Notes & activity" icon="history" tone="amber">
             <NoteForm applicationId={a.id} />
             <ul className="mt-3 space-y-2 text-sm">{a.activities.map((n) => <li key={n.id} className="border-l-2 border-gold-500/60 pl-3"><div className="text-[13px] text-slate-500">{n.kind.replace(/_/g, " ")} · {dateTime(n.at)}</div><div className="whitespace-pre-wrap">{n.body}</div></li>)}</ul>
             <AutoField endpoint={ep} field="personalNotes" type="textarea" label="Personal notes (private)" value={a.personalNotes} className="mt-4" />
           </Card>
-          {a.jdSnapshot && <Card title={`Job description snapshot (saved ${date(a.jdSnapshotAt)})`}><pre className="max-h-96 overflow-auto whitespace-pre-wrap font-sans text-[13px] text-slate-700">{a.jdSnapshot}</pre></Card>}
+          {a.jdSnapshot && <Card title={`Job description snapshot (saved ${date(a.jdSnapshotAt)})`} icon="news" tone="slate"><pre className="max-h-96 overflow-auto whitespace-pre-wrap font-sans text-[13px] text-slate-700">{a.jdSnapshot}</pre></Card>}
         </div>
         <div className="space-y-4">
           <div id="todos" className="scroll-mt-20">
-            <Card title="To-dos" sub="Changing the stage clears the old stage's to-dos">
+            <Card title="To-dos" icon="check" tone="rose" sub="Changing the stage clears the old stage's to-dos">
               <TaskList applicationId={a.id} tasks={a.tasks.map((t) => ({ id: t.id, title: t.title, dueAt: t.dueAt?.toISOString() ?? null, done: t.done }))}
                 nextAction={(a.nextAction || a.nextActionDue) && !a.tasks.some((t) => !t.done && todoKey(t.title) === todoKey(a.nextAction || "Follow up")) ? { title: tidyAction(a.nextAction || "Follow up"), dueAt: a.nextActionDue?.toISOString() ?? null } : null} />
             </Card>
           </div>
-          <Card title="Compensation" action={<FactTag type={a.compFactType} />}>
+          <Card title="Compensation" icon="dollar" tone="gold" action={<FactTag type={a.compFactType} />}>
             <div className="grid grid-cols-2 gap-2">
               <AutoField endpoint={ep} field="baseSalary" type="number" label="Base salary" value={a.baseSalary} />
               <AutoField endpoint={ep} field="ote" type="number" label="OTE" value={a.ote} />
@@ -134,11 +134,11 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
               <AutoField endpoint={ep} field="compFactType" type="select" label="Reliability" value={a.compFactType ?? ""} options={[["", "—"], ["CONFIRMED", "Confirmed"], ["ESTIMATE", "Estimate"]]} />
             </div>
           </Card>
-          <Card title="Outcome">
+          <Card title="Outcome" icon="trophy" tone="violet">
             <AutoField endpoint={ep} field="outcome" label="Outcome" value={a.outcome} />
             <AutoField endpoint={ep} field="outcomeReason" type="textarea" label="Reason" value={a.outcomeReason} className="mt-2" />
           </Card>
-          <Card title="History">
+          <Card title="History" icon="clock" tone="slate">
             <ul className="space-y-1 text-[13px]">
               {a.stageHistory.map((s) => <li key={s.id}>{s.from ? `${STAGE_LABEL[s.from]} → ` : "Created in "}<b>{STAGE_LABEL[s.to]}</b> · {dateTime(s.at)}</li>)}
             </ul>
