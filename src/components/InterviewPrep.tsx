@@ -3,6 +3,7 @@ import { useState } from "react";
 import { MOCK_FINISH, MOCK_OPENER, PERSONAS, PERSONA_LABEL, type MockMessage, type Persona } from "@/lib/personas";
 import { dateTime } from "@/lib/format";
 import { DraftButton } from "@/components/MailWidgets";
+import { Card } from "@/components/ui";
 
 export type PrepRow = { id: string; kind: "prep" | "mock" | "followup"; persona: Persona; input: string | null; output: string | null; messages: MockMessage[] | null; createdAt: string };
 
@@ -38,10 +39,9 @@ export default function InterviewPrep({ applicationId, preps: initial, configure
   }
 
   return (
-    <section id="interview" className="card scroll-mt-4 border-gold-500/50">
-      <div className="card-h"><h2 className="card-t">Interview prep</h2></div>
-      <div className="px-5 pb-5 space-y-3 text-sm">
-        <p className="text-slate-600">Prep for each person on the hiring team: likely questions with drafted answers, a mock interview that scores every answer on results, numbers, stakes and brevity, and a follow-up email from your notes. Answers use only facts from your resume.</p>
+    <Card id="interview" title="Interview prep" icon="spark" tone="gold" className="scroll-mt-4">
+      <div className="space-y-3 text-sm">
+        <p className="text-ink-2">Prep for each person on the hiring team: likely questions with drafted answers, a mock interview that scores every answer on results, numbers, stakes and brevity, and a follow-up email from your notes. Answers use only facts from your resume.</p>
         {!configured ? <p className="text-amber-700">Add ANTHROPIC_API_KEY to the web service to turn this on.</p> : (
           <>
             <div className="flex flex-wrap items-center gap-2">
@@ -49,8 +49,8 @@ export default function InterviewPrep({ applicationId, preps: initial, configure
               <button className="btn-gold" disabled={!!busy} onClick={() => start("prep")}>{busy === "prep" ? "Writing… about a minute" : "Prep sheet"}</button>
               <button className="btn-primary" disabled={!!busy} onClick={() => start("mock")}>{busy === "mock" ? "Starting…" : "Mock interview"}</button>
             </div>
-            <details className="rounded-lg bg-slate-50 p-3">
-              <summary className="cursor-pointer font-medium text-slate-700">After the interview: write the follow-up</summary>
+            <details className="rounded-lg bg-[#f6d6fb] p-3">
+              <summary className="cursor-pointer font-medium text-[#7d0f96]">After the interview: write the follow-up</summary>
               <textarea className="input mt-2" rows={4} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Who you met, what they said they need, questions they asked, signals, next steps" />
               <button className="btn-ghost mt-2" disabled={!!busy || !notes.trim()} onClick={() => start("followup")}>{busy === "followup" ? "Writing…" : "Write follow-up email"}</button>
               <p className="mt-1 text-[13px] text-slate-500">Your notes are also saved to this application&apos;s activity.</p>
@@ -66,7 +66,7 @@ export default function InterviewPrep({ applicationId, preps: initial, configure
         {open && open.kind !== "mock" && (
           <div className="space-y-2">
             {open.input && <details><summary className="cursor-pointer text-[13px] text-slate-500">Your notes</summary><pre className="mt-1 whitespace-pre-wrap font-sans text-[13px] text-slate-600">{open.input}</pre></details>}
-            <pre className="max-h-[620px] overflow-auto rounded-lg bg-slate-50 p-4 text-[14px] leading-relaxed whitespace-pre-wrap font-sans text-slate-800">{open.output}</pre>
+            <pre className="max-h-[620px] overflow-auto rounded-lg bg-[#f6d6fb] p-4 text-[14px] leading-relaxed whitespace-pre-wrap font-sans text-slate-800">{open.output}</pre>
             <div className="flex flex-wrap items-start gap-2">
               <button className="btn-ghost" onClick={() => navigator.clipboard.writeText(open.output ?? "")}>Copy</button>
               {open.kind === "followup" && outlook && <DraftButton key={open.id} applicationId={applicationId} kind="interview_followup" prepId={open.id} label="Save to Outlook drafts" />}
@@ -75,7 +75,7 @@ export default function InterviewPrep({ applicationId, preps: initial, configure
         )}
         {open?.kind === "mock" && (
           <div className="space-y-2">
-            <div className="max-h-[620px] space-y-2 overflow-auto rounded-lg bg-slate-50 p-3">
+            <div className="max-h-[620px] space-y-2 overflow-auto rounded-lg bg-[#f6d6fb] p-3">
               {(open.messages ?? []).filter((m) => m.content !== MOCK_OPENER).map((m, i) => (
                 <div key={i} className={m.role === "assistant" ? "mr-10" : "ml-10"}>
                   <div className="mb-0.5 text-[12px] font-semibold uppercase tracking-wider text-slate-400">{m.role === "assistant" ? PERSONA_LABEL[open.persona] : "You"}</div>
@@ -95,6 +95,6 @@ export default function InterviewPrep({ applicationId, preps: initial, configure
           </div>
         )}
       </div>
-    </section>
+    </Card>
   );
 }

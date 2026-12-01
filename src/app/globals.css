@@ -51,10 +51,14 @@ input[type="range"], input[type="checkbox"], input[type="radio"] { accent-color:
   .btn-gold { @apply btn text-white shadow-sm; background: var(--gradient); }
   .btn-gold:hover { filter: brightness(1.06); }
   .btn-ghost { @apply btn border border-brand-300 bg-brand-50 text-brand-700 hover:bg-brand-100; }
+  /* Inside a Card the ghost button takes the card's field colours so it never reads as a white box. */
+  .btn-ghost:not(:hover) { background-color: var(--field-bg, #f6f4ff); border-color: var(--field-line, #cbbdff); }
   .btn-danger { @apply btn border border-red-200 bg-white text-red-700 hover:bg-red-50; }
-  .input { @apply h-9 w-full rounded-ctl border border-brand-200 bg-brand-50 px-3 text-[14px] text-ink outline-none transition placeholder:text-ink-3 focus:border-brand-500 focus:bg-white focus:ring-2 focus:ring-brand-500/15; }
+  .input { @apply h-9 w-full rounded-ctl border px-3 text-[14px] text-ink outline-none transition placeholder:text-ink-3 focus:border-brand-500 focus:bg-white focus:ring-2 focus:ring-brand-500/15; }
+  /* Inside a Card the tone sets the field colours (see `field` in ui.tsx), so inputs stand out from the tinted panel. */
+  .input { background-color: var(--field-bg, #f6f4ff); border-color: var(--field-line, #e2d9ff); }
   textarea.input { @apply h-auto py-2; }
-  .label { @apply mb-1 block text-[13px] font-semibold text-ink-2; }
+  .label { @apply mb-1 block text-[13px] font-semibold; color: var(--field-label, #45406b); }
 
   /* Tables: purple header row (one of the page's dark anchors), 48px+ rows, hairline dividers. */
   .tbl { @apply w-full text-[14px]; }
