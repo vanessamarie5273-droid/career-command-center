@@ -2,6 +2,7 @@
 // (applying books "Follow up on your X application" as a task and as the next action), so finishing one finishes its twin.
 import type { PrismaClient } from "@prisma/client";
 import { tidyAction, todoKey } from "./pipeline";
+import { promoteNextAction } from "./stageTodos";
 
 /** Marks a task done, along with any open copy of it on the same application and a next action that says the same. */
 export async function completeTask(db: PrismaClient, id: string, now = new Date()) {
@@ -11,7 +12,10 @@ export async function completeTask(db: PrismaClient, id: string, now = new Date(
     ? (await db.task.findMany({ where: { applicationId: t.applicationId, done: false, id: { not: id } }, select: { id: true, title: true } })).filter((x) => todoKey(x.title) === key).map((x) => x.id)
     : [];
   await db.task.updateMany({ where: { id: { in: [id, ...twins] } }, data: { done: true, doneAt: now } });
-  if (t.application?.nextAction && todoKey(t.application.nextAction) === key) await db.application.update({ where: { id: t.application.id }, data: { nextAction: null, nextActionDue: null } });
+  if (t.application?.nextAction && todoKey(t.application.nextAction) === key) {
+    await db.application.update({ where: { id: t.application.id }, data: { nextAction: null, nextActionDue: null } });
+    await promoteNextAction(db, t.application.id); // the next open to-do becomes the next action
+  }
   return db.task.findUniqueOrThrow({ where: { id } });
 }
 
@@ -25,6 +29,7 @@ export async function completeNextAction(db: PrismaClient, applicationId: string
   await db.application.update({ where: { id: applicationId }, data: { nextAction: null, nextActionDue: null } });
   if (twins.length) await db.task.updateMany({ where: { id: { in: twins } }, data: { done: true, doneAt: now } });
   await db.activity.create({ data: { applicationId, kind: "note", body: `Done: ${text}`, at: now } });
+  await promoteNextAction(db, applicationId);
   return { ok: true };
 }
 

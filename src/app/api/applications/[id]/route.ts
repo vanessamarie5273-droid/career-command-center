@@ -4,6 +4,7 @@ import { route } from "@/lib/api";
 import { prisma } from "@/lib/db";
 import { diff } from "@/lib/audit";
 import { moveStage, STAGE_ORDER } from "@/lib/applications";
+import { redateForInterview } from "@/lib/stageTodos";
 
 type Ctx = { params: Promise<{ id: string }> };
 const dateish = z.union([z.string(), z.null()]).transform((v) => (v ? new Date(v) : null));
@@ -36,6 +37,8 @@ export const PATCH = route<Ctx>("EDITOR", async (req, { params }, u) => {
     await prisma.application.update({ where: { id }, data: rest });
     const changes = diff(before as unknown as Record<string, unknown>, rest);
     if (Object.keys(changes).length) await prisma.auditLog.create({ data: { userId: u.sub, entity: "Application", entityId: id, action: "update", changes: JSON.parse(JSON.stringify(changes)) } });
+    // A new interview date moves this stage's prep, thank-you and follow-up to-dos around it.
+    if ("interviewAt" in changes) await redateForInterview(prisma, id);
   }
   return prisma.application.findUniqueOrThrow({ where: { id } });
 });
