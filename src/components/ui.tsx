@@ -16,16 +16,18 @@ export type { IconName };
  * carry a soft tint of their tone with a solid icon (Nov 30: she wanted more colour so sections stand out).
  */
 const TONES = {
-  navy: { chip: "bg-brand-100 text-brand-700", bar: "bg-gradient-to-r from-[#5D36FF] to-[#7458FF]", ring: "ring-brand-500/25", text: "text-brand-600" , head: "bg-[linear-gradient(90deg,#d9cdff_0%,#ede7ff_60%,#fbf9ff_100%)] border-b-[#d6cbff]", solid: "bg-gradient-to-br from-[#5D36FF] to-[#7458FF] text-white" },
-  gold: { chip: "bg-accent-300/50 text-accent-600", bar: "bg-gradient-to-r from-[#5D36FF] to-[#A100C2]", ring: "ring-accent-500/40", text: "text-accent-600" , head: "bg-[linear-gradient(90deg,#f2cdfa_0%,#f9e6fd_60%,#fef9ff_100%)] border-b-[#efc8f7]", solid: "bg-gradient-to-br from-[#A100C2] to-[#D522BF] text-white" },
-  emerald: { chip: "bg-emerald-50 text-emerald-700", bar: "bg-gradient-to-r from-emerald-600 to-emerald-400", ring: "ring-emerald-500/25", text: "text-emerald-700" , head: "bg-[linear-gradient(90deg,#c6f0dc_0%,#e5f9ef_60%,#f8fefb_100%)] border-b-[#bfead5]", solid: "bg-gradient-to-br from-emerald-600 to-emerald-500 text-white" },
-  violet: { chip: "bg-brand-100 text-brand-700", bar: "bg-gradient-to-r from-violet-600 to-violet-400", ring: "ring-violet-500/25", text: "text-violet-700" , head: "bg-[linear-gradient(90deg,#e5cffe_0%,#f3e8ff_60%,#fcf9ff_100%)] border-b-[#ddc8fb]", solid: "bg-gradient-to-br from-[#7458FF] to-[#A100C2] text-white" },
-  sky: { chip: "bg-sky-50 text-sky-700", bar: "bg-gradient-to-r from-sky-600 to-sky-400", ring: "ring-sky-500/25", text: "text-sky-700" , head: "bg-[linear-gradient(90deg,#c9e5fa_0%,#e5f3fe_60%,#f8fcff_100%)] border-b-[#c1def5]", solid: "bg-gradient-to-br from-sky-600 to-sky-500 text-white" },
-  rose: { chip: "bg-rose-50 text-rose-700", bar: "bg-gradient-to-r from-rose-600 to-rose-400", ring: "ring-rose-500/25", text: "text-rose-700" , head: "bg-[linear-gradient(90deg,#fcd3dc_0%,#feeaef_60%,#fffafb_100%)] border-b-[#f8c9d3]", solid: "bg-gradient-to-br from-rose-600 to-rose-500 text-white" },
-  amber: { chip: "bg-amber-50 text-amber-700", bar: "bg-gradient-to-r from-amber-500 to-amber-300", ring: "ring-amber-500/30", text: "text-amber-700" , head: "bg-[linear-gradient(90deg,#fce3b4_0%,#fef2dc_60%,#fffcf5_100%)] border-b-[#f6dca6]", solid: "bg-gradient-to-br from-amber-500 to-amber-400 text-white" },
-  slate: { chip: "bg-slate-100 text-slate-600", bar: "bg-gradient-to-r from-slate-400 to-slate-300", ring: "ring-slate-400/25", text: "text-slate-600" , head: "bg-[linear-gradient(90deg,#dfe2ec_0%,#eef0f5_60%,#fafbfc_100%)] border-b-[#d9dce6]", solid: "bg-gradient-to-br from-slate-500 to-slate-400 text-white" },
+  navy: { chip: "bg-brand-100 text-brand-700", bar: "bg-gradient-to-r from-[#5D36FF] to-[#7458FF]", ring: "ring-brand-500/25", text: "text-brand-600" , head: "bg-[linear-gradient(90deg,#d9cdff_0%,#ede7ff_60%,#fbf9ff_100%)] border-b-[#d6cbff]", solid: "bg-gradient-to-br from-[#5D36FF] to-[#7458FF] text-white", body: "bg-[#efe9ff]" },
+  gold: { chip: "bg-accent-300/50 text-accent-600", bar: "bg-gradient-to-r from-[#5D36FF] to-[#A100C2]", ring: "ring-accent-500/40", text: "text-accent-600" , head: "bg-[linear-gradient(90deg,#f2cdfa_0%,#f9e6fd_60%,#fef9ff_100%)] border-b-[#efc8f7]", solid: "bg-gradient-to-br from-[#A100C2] to-[#D522BF] text-white", body: "bg-[#fae8fd]" },
+  emerald: { chip: "bg-emerald-50 text-emerald-700", bar: "bg-gradient-to-r from-emerald-600 to-emerald-400", ring: "ring-emerald-500/25", text: "text-emerald-700" , head: "bg-[linear-gradient(90deg,#c6f0dc_0%,#e5f9ef_60%,#f8fefb_100%)] border-b-[#bfead5]", solid: "bg-gradient-to-br from-emerald-600 to-emerald-500 text-white", body: "bg-[#e6f7ee]" },
+  violet: { chip: "bg-brand-100 text-brand-700", bar: "bg-gradient-to-r from-violet-600 to-violet-400", ring: "ring-violet-500/25", text: "text-violet-700" , head: "bg-[linear-gradient(90deg,#e5cffe_0%,#f3e8ff_60%,#fcf9ff_100%)] border-b-[#ddc8fb]", solid: "bg-gradient-to-br from-[#7458FF] to-[#A100C2] text-white", body: "bg-[#f4eaff]" },
+  sky: { chip: "bg-sky-50 text-sky-700", bar: "bg-gradient-to-r from-sky-600 to-sky-400", ring: "ring-sky-500/25", text: "text-sky-700" , head: "bg-[linear-gradient(90deg,#c9e5fa_0%,#e5f3fe_60%,#f8fcff_100%)] border-b-[#c1def5]", solid: "bg-gradient-to-br from-sky-600 to-sky-500 text-white", body: "bg-[#e8f3fd]" },
+  rose: { chip: "bg-rose-50 text-rose-700", bar: "bg-gradient-to-r from-rose-600 to-rose-400", ring: "ring-rose-500/25", text: "text-rose-700" , head: "bg-[linear-gradient(90deg,#fcd3dc_0%,#feeaef_60%,#fffafb_100%)] border-b-[#f8c9d3]", solid: "bg-gradient-to-br from-rose-600 to-rose-500 text-white", body: "bg-[#ffecf0]" },
+  amber: { chip: "bg-amber-50 text-amber-700", bar: "bg-gradient-to-r from-amber-500 to-amber-300", ring: "ring-amber-500/30", text: "text-amber-700" , head: "bg-[linear-gradient(90deg,#fce3b4_0%,#fef2dc_60%,#fffcf5_100%)] border-b-[#f6dca6]", solid: "bg-gradient-to-br from-amber-500 to-amber-400 text-white", body: "bg-[#fff4de]" },
+  slate: { chip: "bg-slate-100 text-slate-600", bar: "bg-gradient-to-r from-slate-400 to-slate-300", ring: "ring-slate-400/25", text: "text-slate-600" , head: "bg-[linear-gradient(90deg,#dfe2ec_0%,#eef0f5_60%,#fafbfc_100%)] border-b-[#d9dce6]", solid: "bg-gradient-to-br from-slate-500 to-slate-400 text-white", body: "bg-[#eef0f5]" },
 } as const;
 export type Tone = keyof typeof TONES;
+/** The tinted header and body fills for a tone, for panels that are not a Card (e.g. the briefing drawers). */
+export const toneFill = (tone: Tone) => ({ head: TONES[tone].head, body: TONES[tone].body });
 
 export function IconChip({ icon, tone = "navy", size = 32, solid }: { icon: IconName; tone?: Tone; size?: number; solid?: boolean }) {
   return <span style={{ width: size, height: size }} className={`inline-flex shrink-0 items-center justify-center rounded-lg ${solid ? `${TONES[tone].solid} shadow-sm` : TONES[tone].chip}`}><Icon name={icon} size={Math.round(size * 0.53)} /></span>;
@@ -33,7 +35,7 @@ export function IconChip({ icon, tone = "navy", size = 32, solid }: { icon: Icon
 
 export function Card({ title, sub, action, icon, tone = "navy", children, className = "", flush, dark }: { title?: ReactNode; sub?: ReactNode; action?: ReactNode; icon?: IconName; tone?: Tone; children: ReactNode; className?: string; flush?: boolean; dark?: boolean }) {
   return (
-    <section className={`card ${dark ? "card-dark" : ""} ${className}`}>
+    <section className={`card flex flex-col ${dark ? "card-dark" : ""} ${className}`}>
       {(title || action) && (
         <div className={`card-h ${dark ? "" : TONES[tone].head}`}>
           <div className="flex min-w-0 items-center gap-2.5">
@@ -43,7 +45,7 @@ export function Card({ title, sub, action, icon, tone = "navy", children, classN
           {action && <div className="shrink-0">{action}</div>}
         </div>
       )}
-      <div className={flush ? "" : "p-5"}>{children}</div>
+      <div className={`flex-1 rounded-b-card ${dark ? "" : TONES[tone].body} ${flush ? "" : "p-5"}`}>{children}</div>
     </section>
   );
 }

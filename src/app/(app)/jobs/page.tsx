@@ -63,7 +63,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
           ]} />
       </PageHeader>
 
-      <form action="/jobs" className="card mb-3 p-3">
+      <form action="/jobs" className="card mb-3 bg-[#efe9ff] p-3">
         {p.view && <input type="hidden" name="view" value={p.view} />}
         {p.category && <input type="hidden" name="category" value={p.category} />}
         {p.status && <input type="hidden" name="status" value={p.status} />}

@@ -72,30 +72,30 @@ export default async function Briefing({ searchParams }: { searchParams: Promise
       </Section>
 
       <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-2 2xl:grid-cols-3">
-        <More icon="arrows" title="Application progress" count={v.progress.moved.length + v.progress.needsAction.length}>
+        <More icon="arrows" tone="violet" title="Application progress" count={v.progress.moved.length + v.progress.needsAction.length}>
           {[...v.progress.moved, ...v.progress.needsAction].map((p, i) => <ProgressRow key={i} p={p} />)}
           {!v.progress.moved.length && !v.progress.needsAction.length && <None />}
         </More>
-        <More icon="clock" title="Waiting on a reply" count={v.progress.waiting.length}>
+        <More icon="clock" tone="amber" title="Waiting on a reply" count={v.progress.waiting.length}>
           {v.progress.waiting.map((p, i) => <ProgressRow key={i} p={p} />)}
           {!v.progress.waiting.length && <None />}
         </More>
-        <More icon="send" title="Next steps due by tomorrow" count={ofTotal(v.followUps.length, b.followUps?.length ?? v.followUps.length)}>
+        <More icon="send" tone="sky" title="Next steps due by tomorrow" count={ofTotal(v.followUps.length, b.followUps?.length ?? v.followUps.length)}>
           <FollowUpList items={v.followUps} />
         </More>
-        <More icon="people" title="People to contact" count={v.people.length}>
+        <More icon="people" tone="gold" title="People to contact" count={v.people.length}>
           <PeopleList items={v.people} />
         </More>
-        <More icon="calendar" title="Upcoming interviews" count={v.interviews.length}>
+        <More icon="calendar" tone="violet" title="Upcoming interviews" count={v.interviews.length}>
           <InterviewList items={v.interviews} />
         </More>
-        <More icon="history" title="Changes to tracked jobs" count={v.changes.length}>
+        <More icon="history" tone="slate" title="Changes to tracked jobs" count={v.changes.length}>
           <ChangeList items={v.changes} />
         </More>
-        <More icon="news" title="Company developments" count={v.news.length}>
+        <More icon="news" tone="rose" title="Company developments" count={v.news.length}>
           <NewsList items={v.news} />
         </More>
-        <More icon="trend" title="What's working" count={v.working.patterns.length || undefined}>
+        <More icon="trend" tone="emerald" title="What's working" count={v.working.patterns.length || undefined}>
           <WorkingPanel w={v.working} />
         </More>
       </div>

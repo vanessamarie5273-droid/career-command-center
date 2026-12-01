@@ -4,8 +4,9 @@ import { Card, Empty, PageHeader, ScoreBadge } from "@/components/ui";
 import ViewsMenu from "@/components/ViewsMenu";
 import { ContactImport } from "@/components/ContactWidgets";
 import { ReachOut } from "@/components/NetworkWidgets";
-import { appLabel, askFirst, isHiring, loadNetwork, PERSON_LABEL, type NetCompany, type NetPerson, type PersonType } from "@/lib/network";
-import { date } from "@/lib/format";
+import { askFirst, isHiring, loadNetwork, PERSON_LABEL, type NetCompany, type NetPerson, type PersonType } from "@/lib/network";
+import { date, STAGE_LABEL } from "@/lib/format";
+import { LANE_FILL, STAGE_FILL } from "@/lib/stageColors";
 
 export const metadata = { title: "Network" };
 export const dynamic = "force-dynamic";
@@ -62,7 +63,7 @@ export default async function NetworkPage({ searchParams }: { searchParams: Prom
         ]} />
       </PageHeader>
 
-      <form action="/network" className="card mb-3 p-3">
+      <form action="/network" className="card mb-3 bg-[#efe9ff] p-3">
         <input type="hidden" name="view" value={view} />
         {p.company && <input type="hidden" name="company" value={p.company} />}
         <div className="flex flex-wrap items-center gap-2">
@@ -146,6 +147,35 @@ function PersonRow({ x, c, showCompany = true }: { x: NetPerson; c?: NetCompany;
   );
 }
 
+/** A stage as a small filled chip in its board colour. */
+const stageFill = (stage: string) => STAGE_FILL[stage] ?? (stage === "ACCEPTED" ? LANE_FILL.accepted : stage === "REJECTED" || stage === "WITHDRAWN" ? LANE_FILL.rejected : stage === "ON_HOLD" ? LANE_FILL.closed : STAGE_FILL.READY_TO_APPLY);
+
+/** One person as a compact card for the company blocks: who, why they matter, and the two actions. */
+function PersonCard({ x, c }: { x: NetPerson; c: NetCompany }) {
+  const initials = x.name.split(/\s+/).map((w) => w.replace(/[^A-Za-z]/g, "")[0]).filter(Boolean).slice(0, 2).join("").toUpperCase() || "?";
+  const why = whyMatters(x, c);
+  return (
+    <li className="flex flex-col rounded-lg bg-[#faf0fe] p-3 shadow-sm ring-1 ring-[#e3c6f5]">
+      <div className="flex items-start gap-2.5">
+        <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#5D36FF] to-[#A100C2] text-[13px] font-semibold text-white">{initials}</span>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Link href={`/contacts/${x.id}`} className="text-[15px] font-semibold leading-tight text-ink hover:underline">{x.name}</Link>
+            <span className={`chip ${TYPE_TONE[x.type]}`}>{PERSON_LABEL[x.type]}</span>
+            {x.lastTouch && <span className={`chip ${x.lastTouch.replied ? "tone-good" : "tone-due"}`}>{x.lastTouch.replied ? "Replied" : `Reached out ${date(x.lastTouch.sentAt)}`}</span>}
+          </div>
+          <div className="mt-0.5 text-[13px] leading-snug text-ink-2">{x.title ?? "No title on LinkedIn"}{x.connectedOn && <span className="text-ink-3"> · connected {date(x.connectedOn)}</span>}</div>
+          {why && <div className="mt-1 text-[13px] leading-snug text-ink-3">{why}</div>}
+        </div>
+      </div>
+      <div className="mt-auto flex flex-wrap items-center justify-end gap-2 pt-2.5">
+        {x.linkedinUrl && <a href={x.linkedinUrl} target="_blank" rel="noopener noreferrer" className="btn-ghost btn-sm shrink-0">LinkedIn ↗</a>}
+        <ReachOut key={x.id} contactId={x.id} first={x.first} company={x.companyName ?? c.name} type={x.type} linkedinUrl={x.linkedinUrl} email={x.email} openings={openingsFor(c)} />
+      </div>
+    </li>
+  );
+}
+
 function Hiring({ people, companies, order, qs, more }: { people: NetPerson[]; companies: Map<string, NetCompany>; order: (a: NetPerson, b: NetPerson) => number; qs: (o: Partial<P>) => string; more: number }) {
   const groups = new Map<string, NetPerson[]>();
   for (const x of people) if (x.companyId && isHiring(companies.get(x.companyId))) (groups.get(x.companyId) ?? groups.set(x.companyId, []).get(x.companyId)!).push(x);
@@ -159,13 +189,33 @@ function Hiring({ people, companies, order, qs, more }: { people: NetPerson[]; c
         <Card key={c.id} flush icon="building" title={<Link href={`/companies/${c.id}`} className="hover:underline">{c.name}</Link>}
           sub={<span className="text-[14px] text-ink-3">{ps.length} connection{ps.length === 1 ? "" : "s"}{c.openRoles ? ` · ${c.openRoles} open matching role${c.openRoles === 1 ? "" : "s"}` : ""}{c.apps.length ? ` · ${c.apps.length} in your pipeline` : ""}</span>}
           action={c.openRoles > 3 ? <Link href={`/jobs?company=${c.id}`} className="btn-ghost">All {c.openRoles} Roles</Link> : undefined}>
-          {(c.apps.length > 0 || c.roles.length > 0) && (
-            <ul className="space-y-1.5 border-b border-ink-line bg-brand-50/60 px-5 py-3 text-[14px]">
-              {c.apps.map((a) => <li key={a.id} className="flex flex-wrap items-center gap-2"><Link href={`/applications/${a.id}`} className="font-semibold text-ink hover:underline">{a.title}</Link><span className="chip tone-progress">{appLabel(a)}</span></li>)}
-              {c.roles.filter((r) => !c.apps.some((a) => a.title === r.title)).map((r) => <li key={r.id} className="flex items-center gap-2"><ScoreBadge score={r.score} size={24} /><Link href={`/jobs/${r.id}`} className="font-medium text-ink hover:underline">{r.title}</Link></li>)}
-            </ul>
-          )}
-          <ul>{ps.slice(0, PEOPLE_PER).map((x) => <PersonRow key={x.id} x={x} c={c} showCompany={false} />)}</ul>
+          {/* Nov 30: her applications and open roles as coloured cards on the left, people in a compact grid on the right. */}
+          <div className="grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+            <div className="space-y-3 border-b border-ink-line bg-[#e3dbff] p-4 lg:border-b-0 lg:border-r">
+              {c.apps.length > 0 && (
+                <section>
+                  <h3 className="mb-1.5 text-[12px] font-semibold uppercase tracking-wider text-brand-800">Your applications</h3>
+                  <ul className="space-y-1.5">{c.apps.map((a) => (
+                    <li key={a.id}><Link href={`/applications/${a.id}`} className="flex items-center gap-2 rounded-lg bg-[#f6f3ff] px-3 py-2 shadow-sm ring-1 ring-[#cfc4ff] transition hover:ring-brand-400">
+                      <span className="min-w-0 flex-1 text-[14px] font-semibold leading-snug text-ink">{a.title}</span>
+                      <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-[12px] font-semibold text-white ${stageFill(a.stage)}`}>{STAGE_LABEL[a.stage as keyof typeof STAGE_LABEL] ?? a.stage}</span>
+                    </Link></li>
+                  ))}</ul>
+                </section>
+              )}
+              {c.roles.some((r) => !c.apps.some((a) => a.title === r.title)) && (
+                <section>
+                  <h3 className="mb-1.5 text-[12px] font-semibold uppercase tracking-wider text-brand-800">Open roles that fit</h3>
+                  <ul className="space-y-1.5">{c.roles.filter((r) => !c.apps.some((a) => a.title === r.title)).map((r) => (
+                    <li key={r.id}><Link href={`/jobs?job=${r.id}`} className="flex items-center gap-2 rounded-lg bg-[#f6f3ff] px-3 py-2 shadow-sm ring-1 ring-[#cfc4ff] transition hover:ring-brand-400">
+                      <ScoreBadge score={r.score} size={26} /><span className="min-w-0 flex-1 text-[14px] font-medium leading-snug text-ink">{r.title}</span>
+                    </Link></li>
+                  ))}</ul>
+                </section>
+              )}
+            </div>
+            <ul className="grid gap-3 p-4 sm:grid-cols-2">{ps.slice(0, PEOPLE_PER).map((x) => <PersonCard key={x.id} x={x} c={c} />)}</ul>
+          </div>
           {ps.length > PEOPLE_PER && <div className="border-t border-ink-line px-5 py-2.5"><Link className="link text-[14px] font-semibold" href={qs({ view: "all", company: groupKey(ps[0]) })}>Show all {ps.length} at {c.name}</Link></div>}
         </Card>
       ))}
