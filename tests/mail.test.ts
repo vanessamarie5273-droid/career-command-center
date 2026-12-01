@@ -97,7 +97,8 @@ describe("Outlook sync", () => {
     expect(a.stage).toBe("RECRUITER_CONTACT");
     expect(a.recruiterName).toBe("Maria Lopez");
     expect(a.nextAction).toMatch(/Reply to Maria Lopez/);
-    expect(a.tasks.every((t) => t.done)).toBe(true);
+    // The Applied reminders are retired and the recruiter stage books its own prep, thank-you and follow-up.
+    expect(a.tasks.filter((t) => !t.done).map((t) => t.title)).toEqual([expect.stringMatching(/^Prep for the Zentrix recruiter screen/), expect.stringMatching(/^Send the Zentrix recruiter a thank-you/), expect.stringMatching(/^Follow up with the Zentrix recruiter/)]);
     expect(await db.contact.findFirst({ where: { email: "maria.lopez@zentrix.io" } })).toMatchObject({ firstName: "Maria", lastName: "Lopez", role: "recruiter" });
     // The same email is never applied twice.
     expect(await syncMailbox(db, { box })).toMatchObject({ matched: 0, moved: 0 });
@@ -124,7 +125,9 @@ describe("Outlook sync", () => {
     await syncMailbox(db, { box: fakeBox([msg("m3", { fromEmail: "no-reply@ashbyhq.com", fromName: "Lumacore", subject: "Thanks for applying to Lumacore" })], { m3: "We've received your application for Enterprise Account Executive." }) });
     const a = await db.application.findUniqueOrThrow({ where: { id: app.id }, include: { tasks: true } });
     expect(a).toMatchObject({ stage: "APPLIED", applied: true });
-    expect(a.tasks.length).toBe(2);
+    expect(a.tasks.length).toBe(3);
+    expect(a.nextAction).toMatch(/point of view/);
+    expect(a.nextActionDue).not.toBeNull();
   });
 
   it("ignores mail that is not about her applications", async () => {
@@ -149,7 +152,9 @@ describe("Outlook sync", () => {
     const real = await db.emailEvent.create({ data: { providerId: `old-${Math.random()}`, threadId: "t", applicationId: app.id, fromEmail: "sam@kestrelon.com", subject: "Interview with Kestrelon", snippet: "Could you share your availability for next week?", receivedAt: new Date(), kind: "interview", createdAt: new Date(Date.now() - 3600_000) } });
     expect(await repairEarlyReads(db)).toBe(1);
     const a = await db.application.findUniqueOrThrow({ where: { id: app.id } });
-    expect(a).toMatchObject({ stage: "APPLIED", nextAction: null });
+    // Back in Applied with Applied's own next step, not the misread "reply with your availability".
+    expect(a.stage).toBe("APPLIED");
+    expect(a.nextAction).toMatch(/point of view/);
     expect(await db.emailEvent.findUniqueOrThrow({ where: { id: ev.id } })).toMatchObject({ kind: "confirmation", undone: true });
     expect((await db.emailEvent.findUniqueOrThrow({ where: { id: real.id } })).kind).toBe("interview");
     expect(await repairEarlyReads(db)).toBe(0);

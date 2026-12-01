@@ -2,14 +2,16 @@ import { z } from "zod";
 import { route } from "@/lib/api";
 import { prisma } from "@/lib/db";
 import { ensureApplication, moveStage } from "@/lib/applications";
+import { bookStageTodos } from "@/lib/stageTodos";
 
 export const POST = route("EDITOR", async (req, _c, u) => {
   const b = z.object({ ids: z.array(z.string()).min(1).max(500), action: z.enum(["pipeline", "applied", "favorite", "unfavorite", "dismiss", "duplicate", "restore"]) }).parse(await req.json());
   if (b.action === "applied") {
     // Creates the application if needed and moves it to Applied, which takes the role out of the feed.
     for (const id of b.ids) {
-      const { app } = await ensureApplication(prisma, id, u.sub, "APPLIED");
+      const { app, created } = await ensureApplication(prisma, id, u.sub, "APPLIED");
       if (!app.applied) await moveStage(prisma, app.id, "APPLIED", u.sub);
+      else if (created) await bookStageTodos(prisma, app.id); // new straight into Applied: book its follow-ups
     }
     return { ok: true, count: b.ids.length };
   }

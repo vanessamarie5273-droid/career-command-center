@@ -26,7 +26,8 @@ describe("Command Center to-dos", () => {
 
     expect((await moveStage(db, app.id, "FINAL_INTERVIEW", null)).ok).toBe(true);
     const after = await db.application.findUniqueOrThrow({ where: { id: app.id }, include: { activities: true } });
-    expect([after.nextAction, after.nextActionDue]).toEqual([null, null]);
+    // The old next action is gone; the new stage's first step takes its place.
+    expect(after.nextAction).toMatch(/^Prep for the Samsara Test final interview/);
     expect((await db.task.findUniqueOrThrow({ where: { id: system.id } })).done).toBe(true);
     expect((await db.task.findUniqueOrThrow({ where: { id: mine.id } })).done).toBe(false);
     expect((await db.task.findUniqueOrThrow({ where: { id: network.id } })).done).toBe(false);
@@ -60,15 +61,19 @@ describe("Command Center to-dos", () => {
     const job = await db.job.create({ data: { companyId: c.id, fingerprint: `fp-${c.id}`, title: "Senior AE", applyUrl: "https://job-boards.greenhouse.io/onceco/jobs/1" } });
     const app = await markApplied(db, job.id, null, null, new Date(now.getTime() - 5 * 86400_000));
     const mine = (d: Awaited<ReturnType<typeof pipelineDashboard>>) => agenda(d, now).items.filter((x) => x.appId === app.id);
-    // One row for the application: the overdue point-of-view task, with the recruiter follow-up waiting behind it.
+    // One row for the application: the overdue point-of-view task, with the recruiter follow-up and the
+    // second-contact follow-up (due in five days) waiting behind it.
     const first = mine(await pipelineDashboard(db, now));
-    expect(first.map((x) => [x.text, x.more])).toEqual([[expect.stringMatching(/point of view/), 1]]);
+    expect(first.map((x) => [x.text, x.more])).toEqual([[expect.stringMatching(/point of view/), 2]]);
     expect(first[0].href).toBe(`/applications/${app.id}#todos`);
     await completeTask(db, first[0].done!.id);
     const next = mine(await pipelineDashboard(db, now));
-    expect(next.map((x) => [x.text, x.more])).toEqual([[expect.stringMatching(/recruiter/), 0]]);
+    expect(next.map((x) => [x.text, x.more])).toEqual([[expect.stringMatching(/with the recruiter/), 1]]);
     expect(next[0].done?.kind).toBe("task");
     await completeTask(db, next[0].done!.id);
+    const last = mine(await pipelineDashboard(db, now));
+    expect(last.map((x) => [x.text, x.more])).toEqual([[expect.stringMatching(/second contact or a referral/), 0]]);
+    await completeTask(db, last[0].done!.id);
     expect(mine(await pipelineDashboard(db, now))).toHaveLength(0);
   });
 

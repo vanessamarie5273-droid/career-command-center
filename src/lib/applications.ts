@@ -1,5 +1,6 @@
 import type { Prisma, PrismaClient, Stage } from "@prisma/client";
 import { STAGE_LABEL } from "./format";
+import { bookStageTodos } from "./stageTodos";
 
 export const STAGE_ORDER: Stage[] = ["RESEARCHING", "PRIORITIZED", "RESUME_PREP", "READY_TO_APPLY", "APPLIED", "RECRUITER_CONTACT", "HIRING_MANAGER", "INTERVIEWING", "FINAL_INTERVIEW", "OFFER", "ACCEPTED", "REJECTED", "WITHDRAWN", "ON_HOLD"];
 const TERMINAL: Stage[] = ["ACCEPTED", "REJECTED", "WITHDRAWN"];
@@ -32,7 +33,10 @@ export function transition(from: Stage, to: Stage, app: { applied: boolean; appl
   return { ok: true, patch };
 }
 
-/** keepTodos: leave the next action and tasks alone (Mark Applied keeps what she set and books its own follow-ups). */
+/**
+ * keepTodos: leave the next action and tasks alone (Mark Applied keeps what she set and books its own follow-ups).
+ * Otherwise the old status's to-dos are retired and the new status books its own (src/lib/stageTodos.ts).
+ */
 export async function moveStage(db: PrismaClient, id: string, to: Stage, userId: string | null, { keepTodos = false } = {}) {
   const app = await db.application.findUniqueOrThrow({ where: { id } });
   const t = transition(app.stage, to, app);
@@ -47,6 +51,7 @@ export async function moveStage(db: PrismaClient, id: string, to: Stage, userId:
   const cleared = keepTodos ? [] : [...new Set([app.nextAction ?? (app.nextActionDue ? "Follow up" : null), ...stale.map((x) => x.title)].filter((x): x is string => !!x))];
   if (cleared.length) await db.activity.create({ data: { applicationId: id, kind: "note", body: `Moved to ${STAGE_LABEL[to] ?? to}, so these to-dos were cleared: ${cleared.join("; ")}` } });
   await db.auditLog.create({ data: { userId, entity: "Application", entityId: id, action: "update", changes: { stage: { from: app.stage, to } } } });
+  if (!keepTodos && (await bookStageTodos(db, id)).length) return { ok: true as const, app: await db.application.findUniqueOrThrow({ where: { id } }) };
   return { ok: true as const, app: updated };
 }
 

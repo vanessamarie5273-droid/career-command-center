@@ -4,6 +4,7 @@
 import type { PrismaClient, Stage } from "@prisma/client";
 import { markApplied } from "../apply";
 import { moveStage } from "../applications";
+import { promoteNextAction } from "../stageTodos";
 import { STAGE_LABEL } from "../format";
 import { mailbox, type Mailbox, type MailMessage } from "./outlook";
 import { baseDomain, classify, isAtsDomain, isAutomated, isFreemail, nextStage, titleMatch, type EmailKind } from "./classify";
@@ -128,7 +129,11 @@ async function applyEmail(db: PrismaClient, app: App, kind: EmailKind, m: MailMe
   }
   if (Object.keys(patch).length) await db.application.update({ where: { id: app.id }, data: patch });
   // They answered, so the "chase the recruiter" reminder is done.
-  if (kind !== "confirmation") await db.task.updateMany({ where: { applicationId: app.id, done: false, title: { startsWith: "Follow up on your" } }, data: { done: true, doneAt: new Date() } });
+  if (kind !== "confirmation") {
+    const r = await db.task.updateMany({ where: { applicationId: app.id, done: false, title: { startsWith: "Follow up on your" } }, data: { done: true, doneAt: new Date() } });
+    // A next action that was one of those reminders goes too, and the next open to-do takes its place.
+    if (r.count && (await db.application.updateMany({ where: { id: app.id, nextAction: { startsWith: "Follow up on your" } }, data: { nextAction: null, nextActionDue: null } })).count) await promoteNextAction(db, app.id);
+  }
   const action = newStage === "APPLIED" && kind === "confirmation" ? "Marked applied and booked your follow-ups" : newStage ? `Moved to ${STAGE_LABEL[newStage as keyof typeof STAGE_LABEL]}` : "Logged, no stage change";
   return { action, newStage };
 }

@@ -31,9 +31,11 @@ describe("assisted apply", () => {
     const app = await markApplied(db, job.id, kit.id, null, now);
     expect(app).toMatchObject({ stage: "APPLIED", applied: true, resumeId: resume.id, coverLetterId: letter.id });
     expect(app.appliedAt?.toISOString()).toBe(now.toISOString());
-    expect(app.nextActionDue?.toISOString()).toBe("2026-11-01T16:00:00.000Z");
+    // Next action is the first step, the point of view to the hiring manager, two days out.
+    expect(app.nextAction).toMatch(/hiring manager your point of view/);
+    expect(app.nextActionDue?.toISOString()).toBe("2026-10-29T16:00:00.000Z");
     await markApplied(db, job.id, kit.id, null, now);
-    expect(await db.task.count({ where: { applicationId: app.id } })).toBe(2);
+    expect(await db.task.count({ where: { applicationId: app.id } })).toBe(3);
     expect(await db.application.count({ where: { jobId: job.id } })).toBe(1);
   });
 
