@@ -31,13 +31,13 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
   const page = Math.max(1, Number(p.page) || 1);
   const cap = capApplies(p) ? await companyCap(prisma) : null;
   const where = cap ? { AND: [jobWhere(p), withinCap(cap.ids)] } : jobWhere(p);
-  const [total, jobs, companies, lastRun] = await Promise.all([
+  const [total, jobs, companies, lastRun, active] = await Promise.all([
     prisma.job.count({ where }),
     prisma.job.findMany({ where, orderBy: jobOrder(p), skip: (page - 1) * PER, take: PER, include: JOB_ROW_INCLUDE }),
     prisma.company.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
-    prisma.ingestionRun.findFirst({ where: { finishedAt: { not: null } }, orderBy: { startedAt: "desc" } }),
+    prisma.ingestionRun.findFirst({ where: { finishedAt: { not: null } }, orderBy: { startedAt: "desc" }, select: { status: true, finishedAt: true, created: true, closed: true, errors: true } }),
+    activeRun(prisma),
   ]);
-  const active = await activeRun(prisma);
   const qs = (o: Partial<JobParams>) => { const u = new URLSearchParams(Object.entries({ ...p, ...o }).filter(([, v]) => v) as [string, string][]); return `/jobs?${u}`; };
   const rows = jobs.map(toRow);
   // Feed Health on the plain feed: where the other open roles went. It opens by itself when the feed is short or broken.

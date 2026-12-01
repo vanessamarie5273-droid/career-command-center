@@ -4,6 +4,7 @@ import { PrismaClient } from "@prisma/client";
 import { mergeDuplicateCompanies } from "../src/lib/companyMerge";
 import { mergeDuplicateJobs } from "../src/lib/jobMerge";
 import { purgeChangeChurn } from "../src/lib/changeFeed";
+import { pruneSightingEvents } from "../src/lib/eventPrune";
 import { removeAggregatorCompanies } from "../src/lib/aggregators";
 import { SEED_COMPANIES } from "../src/data/companies";
 import { PROFILE } from "../src/lib/profile";
@@ -71,6 +72,9 @@ export async function seed(client = db) {
   const jobMerge = await mergeDuplicateJobs(client);
   if (jobMerge.removed) console.log(`Merged ${jobMerge.removed} duplicate job copies into ${jobMerge.groups} jobs`);
   if (jobMerge.refingerprinted) console.log(`Updated the match key of ${jobMerge.refingerprinted} jobs`);
+  // Plain "seen again" events, one per posting per refresh until Dec 1: lastVerifiedAt holds that already.
+  const sightings = await pruneSightingEvents(client);
+  if (sightings) console.log(`Removed ${sightings} "seen again" job events`);
   // Back-and-forth "Updated" entries from postings that rotate cities or pay (Nov 30): removed, one entry per posting.
   const churn = await purgeChangeChurn(client);
   if (churn.events || churn.briefings) console.log(`Removed ${churn.events} back-and-forth job updates; tidied ${churn.briefings} briefings`);

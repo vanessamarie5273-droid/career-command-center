@@ -272,17 +272,20 @@ model JobSource {
   lastSeenAt  DateTime    @default(now())
 
   @@unique([provider, externalId])
+  @@index([jobId])
 }
 
 model JobEvent {
   id        String   @id @default(cuid())
   jobId     String
   job       Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
-  kind      String   // discovered, verified, updated, closed, reopened, rescored, override
+  kind      String   // discovered, verified (a new source joined), updated, merged, closed, reopened, rescored, override
   detail    String?
   at        DateTime @default(now())
 
   @@index([at])
+  @@index([jobId, at])
+  @@index([kind, at])
 }
 
 model Application {
@@ -338,6 +341,7 @@ model Application {
 
   @@unique([companyId, jobId])
   @@index([stage])
+  @@index([jobId])
 }
 
 model StageChange {

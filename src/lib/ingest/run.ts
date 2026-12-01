@@ -147,7 +147,10 @@ export async function upsertPosting(db: PrismaClient, company: Company, p: RawPo
   else await db.jobSource.create({ data: { jobId: job.id, provider: p.provider, externalId: p.externalId, url: p.applyUrl, firstSeenAt: now, lastSeenAt: now } });
   const diffs = jobChanges(job, data);
   const detail = [reopened ? "Reposted after being taken down" : null, ...diffs, existingSource ? null : `Merged duplicate from ${p.provider}`].filter(Boolean).join("; ") || undefined;
-  await db.jobEvent.create({ data: { jobId: job.id, kind: reopened ? "reopened" : changed || diffs.length ? "updated" : "verified", detail, at: now } });
+  // A sighting with nothing new is not history: lastVerifiedAt above records it. Logging one "verified" event for every
+  // posting on every hourly refresh grew the events table by tens of thousands of rows a day and slowed every page (Dec 1).
+  const kind = reopened ? "reopened" : changed || diffs.length ? "updated" : detail ? "verified" : null; // "verified" only when a new source joined
+  if (kind) await db.jobEvent.create({ data: { jobId: job.id, kind, detail, at: now } });
   return changed || reopened || diffs.length ? "updated" : "verified";
 }
 
