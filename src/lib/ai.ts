@@ -143,8 +143,12 @@ export async function aiPauseNow(db: PrismaClient = prisma, client?: Pick<Anthro
     }
     return aiPause(db);
   })().finally(() => { recheckInFlight = null; });
-  return recheckInFlight;
+  // A page never waits long on Anthropic: if the check is slow, this load shows the pause as it stood and the check
+  // finishes in the background (Dec 1: page loads waited up to 8 s on it).
+  return Promise.race([recheckInFlight, new Promise<AiPause>((r) => setTimeout(() => r(p), RECHECK_WAIT_MS).unref?.())]);
 }
+/** The longest a page load waits for the Anthropic check above. */
+export const RECHECK_WAIT_MS = 1_500;
 
 /**
  * May automatic AI work (briefing fit notes, research of a newly added company) run now? Not while paused, except

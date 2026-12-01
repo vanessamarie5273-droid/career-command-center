@@ -42,7 +42,7 @@ export default async function Alerts({ searchParams }: { searchParams: Promise<{
     prisma.briefing.findFirst({ orderBy: { createdAt: "desc" } }),
     prisma.jobEvent.findMany({ where: evWhere, include: { job: { include: { company: { select: { name: true } } } } }, orderBy: { at: "desc" }, skip: (page - 1) * 100, take: 100 }),
     prisma.jobEvent.count({ where: evWhere }),
-    prisma.ingestionRun.findMany({ orderBy: { startedAt: "desc" }, take: 14 }),
+    prisma.ingestionRun.findMany({ orderBy: { startedAt: "desc" }, take: 14, select: { id: true, status: true, startedAt: true, created: true, closed: true, errors: true } }),
   ]);
   const b = briefing?.content as BriefingContent | undefined;
   const last = runs[0];

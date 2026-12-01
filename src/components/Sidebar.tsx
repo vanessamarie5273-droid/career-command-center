@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { Icon, NAV, UTILITY, navFor } from "./icons";
@@ -43,7 +43,15 @@ function Item({ href, label, icon, on, close, small, badge = 0 }: { href: string
       className={`group mb-1 flex items-center gap-3 rounded-lg px-3 font-medium transition ${small ? "h-9 text-[14px]" : "h-11 text-[15.5px]"} ${on ? "bg-white/20 text-white ring-1 ring-white/30" : small ? "text-white/70 hover:bg-white/10 hover:text-white" : "text-white/85 hover:bg-white/10 hover:text-white"}`}>
       <span className={`inline-flex shrink-0 items-center justify-center rounded-md ${small ? "h-7 w-7" : "h-8 w-8"} ${on ? "bg-white text-brand-700" : "text-current"}`}><Icon name={icon} size={small ? 16 : 18} /></span>
       <span className="flex-1 truncate">{label}</span>
+      <Pending />
       {badge > 0 && <span className="min-w-[22px] rounded-full bg-white px-1.5 text-center text-[12px] font-bold leading-[20px] text-brand-700">{badge > 99 ? "99+" : badge}</span>}
     </Link>
   );
+}
+
+/** A spinner on the tab she just clicked, from the click until the page arrives, so a slow page never looks like a dead
+ *  click (Dec 1: "huge delays clicking on each of the tabs"). */
+function Pending() {
+  const { pending } = useLinkStatus();
+  return pending ? <span role="status" aria-label="Loading" className="h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-white/40 border-t-white" /> : null;
 }
