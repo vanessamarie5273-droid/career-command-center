@@ -4,10 +4,11 @@ import { MOCK_FINISH, MOCK_OPENER, PERSONAS, PERSONA_LABEL, type MockMessage, ty
 import { dateTime } from "@/lib/format";
 import { DraftButton } from "@/components/MailWidgets";
 import { Card } from "@/components/ui";
+import MindMap from "@/components/MindMap";
 
-export type PrepRow = { id: string; kind: "prep" | "mock" | "followup"; persona: Persona; input: string | null; output: string | null; messages: MockMessage[] | null; createdAt: string };
+export type PrepRow = { id: string; kind: "prep" | "mindmap" | "mock" | "followup"; persona: Persona; input: string | null; output: string | null; messages: MockMessage[] | null; createdAt: string };
 
-const KIND_LABEL = { prep: "Prep sheet", mock: "Mock interview", followup: "Follow-up" } as const;
+const KIND_LABEL = { prep: "Prep sheet", mindmap: "Mind map", mock: "Mock interview", followup: "Follow-up" } as const;
 
 export default function InterviewPrep({ applicationId, preps: initial, configured, outlook = false }: { applicationId: string; preps: PrepRow[]; configured: boolean; outlook?: boolean }) {
   const [preps, setPreps] = useState(initial);
@@ -17,6 +18,7 @@ export default function InterviewPrep({ applicationId, preps: initial, configure
   const [answer, setAnswer] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [editing, setEditing] = useState<string | null>(null);
   const open = preps.find((p) => p.id === openId);
   const mockDone = open?.kind === "mock" && (open.messages ?? []).some((m) => m.content === MOCK_FINISH || /OVERALL DEBRIEF/.test(m.content));
 
@@ -37,16 +39,26 @@ export default function InterviewPrep({ applicationId, preps: initial, configure
     const p = await call(`/api/interview/${open.id}`, finish ? { finish: true } : { answer }, finish ? "finish" : "turn");
     if (p) { setPreps(preps.map((x) => (x.id === p.id ? p : x))); if (!finish) setAnswer(""); }
   }
+  async function saveMap() {
+    if (!open || editing === null) return;
+    setBusy("save"); setErr(null);
+    const res = await fetch(`/api/interview/${open.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ output: editing }) });
+    const j = await res.json().catch(() => ({ error: "Save failed" }));
+    setBusy(null);
+    if (!res.ok) { setErr(j.error ?? "Save failed"); return; }
+    setPreps(preps.map((x) => (x.id === j.id ? j : x))); setEditing(null);
+  }
 
   return (
     <Card id="interview" title="Interview prep" icon="spark" tone="gold" className="scroll-mt-4">
       <div className="space-y-3 text-sm">
-        <p className="text-ink-2">Prep for each person on the hiring team: likely questions with drafted answers, a mock interview that scores every answer on results, numbers, stakes and brevity, and a follow-up email from your notes. Answers use only facts from your resume.</p>
+        <p className="text-ink-2">Prep for each person on the hiring team: likely questions with drafted answers, a mind map of your talking points that opens to the right, a mock interview that scores every answer on results, numbers, stakes and brevity, and a follow-up email from your notes. Answers use only facts from your resume.</p>
         {!configured ? <p className="text-amber-700">Add ANTHROPIC_API_KEY to the web service to turn this on.</p> : (
           <>
             <div className="flex flex-wrap items-center gap-2">
               <select className="input w-auto max-w-sm" value={persona} onChange={(e) => setPersona(e.target.value as Persona)}>{PERSONAS.map((p) => <option key={p} value={p}>Interviewing with: {PERSONA_LABEL[p]}</option>)}</select>
               <button className="btn-gold" disabled={!!busy} onClick={() => start("prep")}>{busy === "prep" ? "Writing… about a minute" : "Prep sheet"}</button>
+              <button className="btn-gold" disabled={!!busy} onClick={() => start("mindmap")}>{busy === "mindmap" ? "Mapping… about a minute" : "Mind map"}</button>
               <button className="btn-primary" disabled={!!busy} onClick={() => start("mock")}>{busy === "mock" ? "Starting…" : "Mock interview"}</button>
             </div>
             <details className="rounded-lg bg-[#f6d6fb] p-3">
@@ -60,10 +72,29 @@ export default function InterviewPrep({ applicationId, preps: initial, configure
         {err && <p className="text-red-700">{err}</p>}
         {preps.length > 0 && (
           <div className="flex flex-wrap gap-1">
-            {preps.map((p) => <button key={p.id} onClick={() => setOpenId(p.id)} className={`chip ring-1 ${p.id === openId ? "bg-navy-900 text-white ring-navy-900" : "bg-white text-slate-600 ring-slate-300"}`}>{KIND_LABEL[p.kind]} · {PERSONA_LABEL[p.persona]} · {dateTime(p.createdAt)}</button>)}
+            {preps.map((p) => <button key={p.id} onClick={() => { setOpenId(p.id); setEditing(null); }} className={`chip ring-1 ${p.id === openId ? "bg-navy-900 text-white ring-navy-900" : "bg-white text-slate-600 ring-slate-300"}`}>{KIND_LABEL[p.kind]} · {PERSONA_LABEL[p.persona]} · {dateTime(p.createdAt)}</button>)}
           </div>
         )}
-        {open && open.kind !== "mock" && (
+        {open?.kind === "mindmap" && (
+          <div className="space-y-2">
+            {editing === null ? (
+              <>
+                <MindMap outline={open.output ?? ""} />
+                <button className="btn-ghost" onClick={() => setEditing(open.output ?? "")}>Edit map</button>
+              </>
+            ) : (
+              <>
+                <p className="text-[13px] text-ink-3">The title is the first line. Each branch starts with &quot;- &quot;, indented two spaces under its parent.</p>
+                <textarea className="input font-mono text-[13px]" rows={18} value={editing} onChange={(e) => setEditing(e.target.value)} />
+                <div className="flex gap-2">
+                  <button className="btn-primary" disabled={busy === "save" || !editing.trim()} onClick={saveMap}>{busy === "save" ? "Saving…" : "Save map"}</button>
+                  <button className="btn-ghost" onClick={() => setEditing(null)}>Cancel</button>
+                </div>
+              </>
+            )}
+          </div>
+        )}
+        {open && open.kind !== "mock" && open.kind !== "mindmap" && (
           <div className="space-y-2">
             {open.input && <details><summary className="cursor-pointer text-[13px] text-slate-500">Your notes</summary><pre className="mt-1 whitespace-pre-wrap font-sans text-[13px] text-slate-600">{open.input}</pre></details>}
             <pre className="max-h-[620px] overflow-auto rounded-lg bg-[#f6d6fb] p-4 text-[14px] leading-relaxed whitespace-pre-wrap font-sans text-slate-800">{open.output}</pre>

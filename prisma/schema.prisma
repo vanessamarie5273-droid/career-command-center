@@ -537,10 +537,10 @@ model InterviewPrep {
   id            String      @id @default(cuid())
   applicationId String
   application   Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
-  kind          String      // prep / mock / followup
+  kind          String      // prep / mindmap / mock / followup
   persona       String      // recruiter / hiring_manager / executive / peer / hr
   input         String?     // her notes, for a follow-up
-  output        String?     // prep sheet or follow-up email
+  output        String?     // prep sheet, mind map outline or follow-up email
   messages      Json?       // mock interview turns [{ role, content }]
   createdAt     DateTime    @default(now())
   updatedAt     DateTime    @updatedAt
