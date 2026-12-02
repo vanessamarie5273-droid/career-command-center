@@ -2,7 +2,8 @@
 // Built on the Application Kit's context, so answers use only facts from her resume and stated profile.
 import Anthropic from "@anthropic-ai/sdk";
 import { prisma } from "./db";
-import { BRIEF, SYSTEM, kitContext, writeOver, type KitInput } from "./kit";
+import { BRIEF, SYSTEM, kitContext, unsupportedFigures, writeOver, type KitInput } from "./kit";
+import { parseOutline, pruneMap, toOutline, type MapNode } from "./mindmap";
 import { MOCK_FINISH, MOCK_OPENER, PERSONAS, PERSONA_LABEL, type MockMessage, type Persona } from "./personas";
 
 export { MOCK_FINISH, MOCK_OPENER, PERSONAS, PERSONA_LABEL, type MockMessage, type Persona };
@@ -61,6 +62,51 @@ Her standard, which is what you score against:
 ${BRIEF}
 
 Scoring: Results = outcomes, not activities. Numbers = specific, verifiable figures from her record. Stakes = ties her answer to this company's problem and why it matters now. Brevity = under about 90 seconds spoken, no filler.`;
+
+// What the persona-specific branches hold. Compensation only comes up with the recruiter and HR.
+const MAP_PERSONA_BRANCHES: Record<Persona, string> = {
+  recruiter: `- Recruiter Questions: five or six questions she asks the recruiter (growth strategy for the role, territory, how the role is measured and ramped, compensation structure, what the hiring manager values most), each "Topic: question in a few words".
+- Compensation Expectations: "Posted Range: ..." only if the posting states one, then "My Number: [Your number]" and "Package Goal: ..." one line on anchoring to total compensation and scope. Never state a figure that is not in the posting.`,
+  hiring_manager: `- Hiring Manager Questions: five questions she asks about pipeline, territory, forecast, ramp and what great looks like at 90 days, each "Topic: question in a few words".
+- First 90 Days: three children (First 30 Days, Days 31-60, Days 61-90), each with two short actions. No revenue promises.`,
+  executive: `- Executive Questions: four questions on strategy, market position and where the number comes from, each "Topic: question in a few words".
+- Strategic Impact: three children on how she would move revenue and competitive position, from her facts.`,
+  peer: `- Peer Questions: four questions on how deals are worked together (SEs, partners, marketing, other reps), each "Topic: question in a few words".
+- Shared Wins: three children on how she has worked across teams, from her facts.`,
+  hr: `- HR Questions: four questions on team, culture, stability and how success is reviewed, each "Topic: question in a few words".
+- Compensation Expectations: "Posted Range: ..." only if the posting states one, then "My Number: [Your number]" and "Package Goal: ..." one line on anchoring to total compensation and scope. Never state a figure that is not in the posting.`,
+};
+
+const mindMapTask = (p: Persona, company: string, title: string) => `Build an interview prep mind map for her conversation with the ${PERSONA_LABEL[p].toLowerCase()} for ${title} at ${company}. This person cares about ${PERSONA_FOCUS[p]}.
+
+OUTPUT FORMAT (strict): an indented outline and nothing else. First line is the root: "${company} ${title} Interview Prep" (shorten the title if it is long). Every other line starts with "- " and is indented two spaces per level under its parent. At most three levels below the root. Each line is one short node, under 70 characters, written "Label: detail" where a detail helps. No sentences, no markdown, no blank lines.
+
+BRANCHES, in this order:
+- Professional Introduction: four children: Background, Most Recent Role, Core Expertise, and the angle she leads with for this company.
+- Performance Highlights: two or three children grouping her results (for example Individual Contributor, Sales Leadership), each with up to four "Metric: figure" children. Copy every figure exactly as RESUME writes it. Never use a number that is not in RESUME, never round or combine, and never mention quota.
+- Why ${company}: two children (Why ${company}, Why This Role), each with "Problem: ..." and "Solution: ..." or "Focus: ..." and "Outcome: ..." children inferred from the posting and company context.
+- Portfolio & Economic Buyers: four to six children, "Product or area: buyer title (the outcome they buy)", only products, areas and buyers that COMPANY or JOB POSTING names.
+- Experience Translation: four or five children mapping what she has done to what this role needs, "Skill: how it applies here".
+${MAP_PERSONA_BRANCHES[p]}
+- Closing Statement: two children: "Core Strength: ..." and "Closing Question: ..." (the question that asks for the next step or surfaces any concern about her background).`;
+
+/** Her figures only: a node under Performance Highlights may only use numbers in her resume; anywhere else, numbers in the
+ * resume, posting or company context. Nothing about quota with a figure, ever. */
+export function cleanMindMap(root: MapNode, resumeText: string, context: string) {
+  return pruneMap(root, (n, path) => {
+    if (/\bquota\b/i.test(n.label) && /\d/.test(n.label)) return true;
+    const hers = path.some((a) => /performance|highlight|track record|results/i.test(a.label)) || /performance|highlight/i.test(n.label);
+    return unsupportedFigures(n.label, hers ? resumeText : context).length > 0;
+  });
+}
+
+/** Writes the map, keeps only supported nodes, and returns the saved outline text. */
+export async function writeMindMap(persona: Persona, company: string, title: string, resumeText: string, context: string) {
+  const text = await writeOver(new Anthropic(), SYSTEM, context, [{ role: "user", content: mindMapTask(persona, company, title) }], "medium", "mind map");
+  const tree = parseOutline(text);
+  if (!tree || !tree.children.length) throw new Error("The mind map came back empty. Try again.");
+  return toOutline(cleanMindMap(tree, resumeText, context).root);
+}
 
 export async function writePrep(persona: Persona, context: string) {
   return writeOver(new Anthropic(), SYSTEM, context, [{ role: "user", content: prepTask(persona) }], "high", "prep sheet");

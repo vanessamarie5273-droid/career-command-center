@@ -89,3 +89,14 @@ input[type="range"], input[type="checkbox"], input[type="radio"] { accent-color:
 
 /* No CSS `zoom` on <html> for wide monitors: Chrome then lays the page out wider than the window,
    clips the sidebar and drops the horizontal scrollbar. Use the browser's own zoom (Ctrl +) instead. */
+
+/* Interview-prep mind map (src/components/MindMap.tsx): a tree that opens to the right. Each branch's children sit in a
+   column joined to the parent by a stub and a vertical trunk; each child hangs off the trunk on its own short line. */
+.mm-kids { position: relative; display: flex; flex-direction: column; padding-left: 36px; }
+.mm-kids::before { content: ""; position: absolute; left: 0; top: 50%; width: 18px; border-top: 2px solid var(--mm-line, #a48ffc); }
+.mm-kid { position: relative; display: flex; align-items: center; padding: 5px 0; }
+.mm-kid::before { content: ""; position: absolute; left: -18px; top: 50%; width: 18px; border-top: 2px solid var(--mm-line, #a48ffc); }
+.mm-kid::after { content: ""; position: absolute; left: -18px; top: 0; bottom: 0; border-left: 2px solid var(--mm-line, #a48ffc); }
+.mm-kid:first-child::after { top: 50%; border-top-left-radius: 10px; }
+.mm-kid:last-child::after { bottom: 50%; }
+.mm-kid:only-child::after { display: none; }
