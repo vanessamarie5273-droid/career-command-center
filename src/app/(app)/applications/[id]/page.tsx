@@ -6,7 +6,8 @@ import { Card, FactTag, Logo, ScorePill, TierBadge } from "@/components/ui";
 import AutoField from "@/components/AutoField";
 import { stageChoices, STAGE_LABEL, date, dateTime } from "@/lib/format";
 import { effectiveScore, effectiveTier } from "@/lib/scoring";
-import { TaskList, NoteForm, TouchForm, AttachDocument, DeleteApplication } from "@/components/CrmWidgets";
+import { TaskList, NoteForm, TouchForm, AttachDocument, UploadCoverLetter, UseAsCoverLetter, DeleteApplication } from "@/components/CrmWidgets";
+import { coverChoices, DOC_KIND_LABEL } from "@/lib/submittedDocs";
 import InterviewPrep, { type PrepRow } from "@/components/InterviewPrep";
 import { assistantConfigured } from "@/lib/assistant";
 import FollowUpEmails from "@/components/FollowUpEmails";
@@ -24,7 +25,7 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
   });
   if (!a) notFound();
   const [all, kitDocs, jobDocs, audit, preps, plan, emails, mail] = await Promise.all([
-    prisma.document.findMany({ select: { id: true, name: true, kind: true, version: true }, orderBy: { createdAt: "desc" } }),
+    prisma.document.findMany({ select: { id: true, name: true, kind: true, version: true, applications: { select: { id: true } } }, orderBy: { createdAt: "desc" } }),
     kitDocIds(prisma),
     a.jobId ? kitDocIds(prisma, { jobId: a.jobId }) : new Set<string>(),
     prisma.auditLog.findMany({ where: { entity: "Application", entityId: id }, orderBy: { at: "desc" }, take: 40 }),
@@ -38,7 +39,8 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
   const docs = libraryOnly(all, kitDocs, [...jobDocs, a.resumeId, a.coverLetterId]);
   const ep = `/api/applications/${a.id}`;
   const resumes: [string, string][] = [["", "— none —"], ...docs.filter((d) => d.kind === "resume").map((d) => [d.id, `${d.name}${d.version ? ` (${d.version})` : ""}`] as [string, string])];
-  const covers: [string, string][] = [["", "— none —"], ...docs.filter((d) => d.kind === "cover_letter").map((d) => [d.id, d.name] as [string, string])];
+  const covers = coverChoices(docs, a.documents, a.id, a.coverLetterId);
+  const cover = a.coverLetterId ? all.find((d) => d.id === a.coverLetterId) : null;
   return (
     <>
       <div className="mb-5 flex flex-wrap items-start gap-4">
@@ -70,11 +72,24 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
           <Card title="Submitted materials" icon="doc" tone="sky">
             <div className="grid sm:grid-cols-2 gap-3">
               <AutoField endpoint={ep} field="resumeId" type="select" label="Resume version submitted" value={a.resumeId ?? ""} options={resumes} />
-              <AutoField endpoint={ep} field="coverLetterId" type="select" label="Cover letter submitted" value={a.coverLetterId ?? ""} options={covers} />
+              <div>
+                <AutoField endpoint={ep} field="coverLetterId" type="select" label="Cover letter submitted" value={a.coverLetterId ?? ""} options={covers} refresh />
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  {cover && <a className="btn-ghost btn-sm" href={`/api/documents/${cover.id}/download`}>Open cover letter ↓</a>}
+                  <UploadCoverLetter applicationId={a.id} replace={!!cover} />
+                </div>
+              </div>
               <AutoField endpoint={ep} field="introText" type="textarea" label="Introduction / note sent with application" value={a.introText} className="sm:col-span-2" />
             </div>
-            <div className="mt-3"><div className="label">Other documents & attachments</div>
-              <ul className="text-sm mb-2">{a.documents.map((d) => <li key={d.id}><a className="link" href={`/api/documents/${d.id}/download`}>{d.name}</a> <span className="text-[13px] text-slate-400">{d.kind}</span></li>)}</ul>
+            <div className="mt-4"><div className="label">Other documents & attachments</div>
+              {a.documents.length > 0 ? (
+                <ul className="mb-3 space-y-1.5 text-sm">{a.documents.map((d) => (
+                  <li key={d.id} className="flex flex-wrap items-center gap-2">
+                    <a className="link" href={`/api/documents/${d.id}/download`}>{d.name}</a>
+                    <span className="chip bg-[var(--field-bg)] text-[var(--field-label)]">{d.id === a.coverLetterId ? "Submitted cover letter" : DOC_KIND_LABEL[d.kind] ?? d.kind}</span>
+                    {d.id !== a.coverLetterId && d.kind !== "resume" && <UseAsCoverLetter applicationId={a.id} docId={d.id} kind={d.kind} />}
+                  </li>))}</ul>
+              ) : <p className="mb-2 text-[13px] text-slate-500">Attach anything else you sent: a portfolio, a 30-60-90 plan, references. A file named like a cover letter is filed as one.</p>}
               <AttachDocument applicationId={a.id} />
             </div>
           </Card>

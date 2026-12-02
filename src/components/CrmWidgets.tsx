@@ -71,18 +71,52 @@ export function TouchForm({ applicationId, contacts }: { applicationId?: string;
   );
 }
 
-export function AttachDocument({ applicationId }: { applicationId: string }) {
+/** A file button that uploads to this application. kind "auto" files it by its name (a cover letter becomes one). */
+function UploadButton({ applicationId, kind, useAs, label, accent }: { applicationId: string; kind: string; useAs?: string; label: string; accent?: boolean }) {
   const r = useRouter();
   const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
   async function up(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
+    const input = e.currentTarget;
+    const file = input.files?.[0];
     if (!file) return;
+    setBusy(true); setErr(null);
+    const fd = new FormData(); fd.append("file", file); fd.append("kind", kind); fd.append("applicationId", applicationId); fd.append("name", file.name.replace(/\.[^.]+$/, ""));
+    if (useAs) fd.append("useAs", useAs);
+    const res = await fetch("/api/documents", { method: "POST", body: fd });
+    setBusy(false); input.value = "";
+    if (!res.ok) { setErr((await res.json().catch(() => ({}))).error ?? "Upload failed"); return; }
+    r.refresh();
+  }
+  return (
+    <span className="inline-flex flex-wrap items-center gap-2">
+      <label className={`${accent ? "btn-primary" : "btn-ghost"} btn-sm cursor-pointer`}>{busy ? "Uploading…" : label}<input type="file" accept=".pdf,.docx,.txt,.md" className="hidden" onChange={up} disabled={busy} /></label>
+      {err && <span className="text-[13px] text-red-600">{err}</span>}
+    </span>
+  );
+}
+
+/** Attach any file to the application; a file named like a cover letter is filed as one. */
+export function AttachDocument({ applicationId }: { applicationId: string }) {
+  return <UploadButton applicationId={applicationId} kind="auto" label="Attach file" />;
+}
+
+/** Upload a cover letter in the cover letter field; it becomes the submitted cover letter. */
+export function UploadCoverLetter({ applicationId, replace }: { applicationId: string; replace?: boolean }) {
+  return <UploadButton applicationId={applicationId} kind="cover_letter" useAs="cover_letter" label={replace ? "Upload a different one" : "Upload cover letter"} accent={!replace} />;
+}
+
+/** Make an attached file the submitted cover letter (and file it as a cover letter if it was "other"). */
+export function UseAsCoverLetter({ applicationId, docId, kind }: { applicationId: string; docId: string; kind: string }) {
+  const r = useRouter();
+  const [busy, setBusy] = useState(false);
+  async function use() {
     setBusy(true);
-    const fd = new FormData(); fd.append("file", file); fd.append("kind", "other"); fd.append("applicationId", applicationId); fd.append("name", file.name);
-    await fetch("/api/documents", { method: "POST", body: fd });
+    if (kind === "other") await post(`/api/documents/${docId}`, { kind: "cover_letter" }, "PATCH");
+    await post(`/api/applications/${applicationId}`, { coverLetterId: docId }, "PATCH");
     setBusy(false); r.refresh();
   }
-  return <label className="btn-ghost cursor-pointer">{busy ? "Uploading…" : "Attach file"}<input type="file" className="hidden" onChange={up} /></label>;
+  return <button type="button" className="btn-ghost btn-sm" onClick={use} disabled={busy}>{busy ? "Saving…" : "Use as cover letter"}</button>;
 }
 
 export function DeleteApplication({ id }: { id: string }) {
