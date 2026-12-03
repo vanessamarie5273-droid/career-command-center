@@ -5,6 +5,7 @@ import { prisma } from "./db";
 import { BRIEF, SYSTEM, kitContext, unsupportedFigures, writeOver, type KitInput } from "./kit";
 import { parseOutline, pruneMap, toOutline, type MapNode } from "./mindmap";
 import { MOCK_FINISH, MOCK_OPENER, PERSONAS, PERSONA_LABEL, type MockMessage, type Persona } from "./personas";
+import { briefingContext, payOnFile } from "./prepBriefing";
 
 export { MOCK_FINISH, MOCK_OPENER, PERSONAS, PERSONA_LABEL, type MockMessage, type Persona };
 
@@ -136,4 +137,18 @@ export async function loadInterview(applicationId: string) {
   };
   const pov = (kit?.parts as Record<string, string> | undefined)?.pov ?? null;
   return { app: a, resumeText, title: input.job.title, context: interviewContext(input, { stage: a.stage, recruiterName: a.recruiterName, hiringManagerName: a.hiringManagerName, interviewNotes: a.interviewNotes, pov }) };
+}
+
+/** What the one-page briefing is written from: the interview context plus pay on file, her OTE, financials, news and the fit score. */
+export async function loadBriefing(applicationId: string, herOte: string | null) {
+  const { app, resumeText, title, context } = await loadInterview(applicationId);
+  const c = app.company, j = app.job;
+  const publishedPay = payOnFile(j, app);
+  const reasons = Array.isArray(j?.scoreReasons) ? (j!.scoreReasons as { delta?: string; text?: string }[]).filter((r) => r?.text).map((r) => `${r.delta ?? ""} ${r.text}`.trim()) : [];
+  const financials = [c.revenue && `Revenue: ${c.revenue}`, c.revenueGrowth && `Growth: ${c.revenueGrowth}`, c.fundingSummary && `Funding: ${c.fundingSummary}`, c.valuation && `Valuation: ${c.valuation}`, c.financialSourceUrl && `Source: ${c.financialSourceUrl}`].filter(Boolean).join(" · ");
+  const full = briefingContext([
+    context,
+    j?.score != null ? `JOB HUNT HUB FIT SCORE: ${j.score}/100${reasons.length ? `\n${reasons.map((r) => `- ${r}`).join("\n")}` : ""}` : "",
+  ].filter(Boolean).join("\n\n"), { pay: publishedPay, herOte, financials: financials || null, news: c.news.map((n) => ({ headline: n.headline, url: n.url })), today: new Date().toISOString().slice(0, 10) });
+  return { company: c.name, title, context: full, resumeText, herOte, publishedPay };
 }

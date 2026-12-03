@@ -24,7 +24,7 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
     include: { company: { include: { contacts: true } }, job: true, tasks: { orderBy: [{ done: "asc" }, { dueAt: "asc" }] }, activities: { orderBy: { at: "desc" } }, touches: { include: { contact: true }, orderBy: { sentAt: "desc" } }, documents: { select: { id: true, name: true, kind: true, version: true } }, stageHistory: { orderBy: { at: "desc" } } },
   });
   if (!a) notFound();
-  const [all, kitDocs, jobDocs, audit, preps, plan, emails, mail] = await Promise.all([
+  const [all, kitDocs, jobDocs, audit, preps, plan, emails, mail, lastBriefing] = await Promise.all([
     prisma.document.findMany({ select: { id: true, name: true, kind: true, version: true, applications: { select: { id: true } } }, orderBy: { createdAt: "desc" } }),
     kitDocIds(prisma),
     a.jobId ? kitDocIds(prisma, { jobId: a.jobId }) : new Set<string>(),
@@ -33,6 +33,8 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
     outreachPlan(prisma, id),
     prisma.emailEvent.findMany({ where: { applicationId: id }, orderBy: { receivedAt: "desc" }, take: 20 }),
     prisma.mailAccount.findUnique({ where: { id: "outlook" }, select: { id: true } }),
+    // The OTE she typed for her last briefing (any application), so she types it once.
+    prisma.interviewPrep.findFirst({ where: { kind: "briefing", input: { not: null } }, orderBy: { createdAt: "desc" }, select: { input: true } }),
   ]);
   const outlook = !!mail && outlookConfigured();
   // Your library plus this job's kit documents; other companies' kit documents stay out of the lists.
@@ -117,7 +119,7 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
                 </li>))}</ul>
             </Card>
           )}
-          <InterviewPrep applicationId={a.id} preps={JSON.parse(JSON.stringify(preps)) as PrepRow[]} configured={assistantConfigured()} outlook={outlook} />
+          <InterviewPrep applicationId={a.id} preps={JSON.parse(JSON.stringify(preps)) as PrepRow[]} configured={assistantConfigured()} outlook={outlook} lastOte={lastBriefing?.input ?? ""} />
           <Card title="Interview notes" icon="calendar" tone="violet"><AutoField endpoint={ep} field="interviewNotes" type="textarea" rows={6} value={a.interviewNotes} placeholder="Who you met, questions asked, signals, next steps" /></Card>
           <Card title="Notes & activity" icon="history" tone="amber">
             <NoteForm applicationId={a.id} />
