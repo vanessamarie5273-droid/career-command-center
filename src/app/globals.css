@@ -100,3 +100,12 @@ input[type="range"], input[type="checkbox"], input[type="radio"] { accent-color:
 .mm-kid:first-child::after { top: 50%; border-top-left-radius: 10px; }
 .mm-kid:last-child::after { bottom: 50%; }
 .mm-kid:only-child::after { display: none; }
+
+/* Printing a page (the one-page interview briefing): no sidebar, top bar or AI notice, and keep the colours. */
+@media print {
+  aside.sidebar, button[aria-label="Menu"], body header.sticky, [role="status"] { display: none !important; }
+  .lg\:pl-56 { padding-left: 0 !important; }
+  main { padding: 0 !important; }
+  body, .min-h-screen { background: #fff !important; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

@@ -8,6 +8,9 @@ import { parseOutline } from "@/lib/mindmap";
 export const maxDuration = 300;
 type Ctx = { params: Promise<{ id: string }> };
 
+// The saved row, for the page to poll while a one-page briefing is being written.
+export const GET = route<Ctx>("VIEWER", async (_req, { params }) => prisma.interviewPrep.findUniqueOrThrow({ where: { id: (await params).id } }));
+
 // One mock-interview turn: her answer in, the interviewer's feedback and next question out. finish ends with a debrief.
 export const POST = route<Ctx>("EDITOR", async (req, { params }) => {
   if (!assistantConfigured()) return aiNotConfigured("Interview prep");
