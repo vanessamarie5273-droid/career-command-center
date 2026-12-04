@@ -87,6 +87,69 @@ export function googleJobsConfigured() {
 
 export type JobSiteOutcome = { status: "ok" | "skipped" | "not_configured" | "error"; searches: number; found: number; relevant: number; created: number; companiesAdded: number; skippedStaffing: number; skippedOnsite: number; closed: number; error?: string };
 
+export type GJResult = NonNullable<GJ["jobs_results"]>[number];
+
+/** One Google Jobs search through SerpApi. "No results" is an empty list, not an error. */
+export async function searchJobs(f: FetchLike, key: string, q: string, location: string) {
+  const url = `https://serpapi.com/search.json?engine=google_jobs&q=${encodeURIComponent(q)}&location=${encodeURIComponent(location)}&hl=en&gl=us&api_key=${encodeURIComponent(key)}`;
+  const r = await getJson<GJ>(f, url);
+  if (r.error && !/hasn't returned any results/i.test(r.error)) throw new Error(`SerpApi: ${r.error}`);
+  return r;
+}
+
+/** What every search in one refresh shares: the company list (it grows as employers are added) and the results already taken. */
+export type ResultContext = { companies: Company[]; byName: Map<string, Company>; seen: Set<string>; now: Date };
+export async function resultContext(db: PrismaClient, now: Date): Promise<ResultContext> {
+  const companies = await db.company.findMany();
+  return { companies, byName: new Map(companies.map((c) => [companyKey(c.name), c])), seen: new Set<string>(), now };
+}
+
+type Tally = Pick<JobSiteOutcome, "found" | "relevant" | "created" | "companiesAdded" | "skippedStaffing" | "skippedOnsite">;
+
+/** Saves one Google Jobs result if it is a sales role she would take: not a staffing agency or job board, not a food
+ *  company, in the U.S., and not fully on-site outside Arizona. With `only`, a result from any other employer is
+ *  passed over (the per-company searches for paused Workday boards); without it, a new employer is added. */
+export async function takeResult(db: PrismaClient, j: GJResult, ctx: ResultContext, out: Tally, only?: (j: GJResult) => Company | null): Promise<"created" | "updated" | "verified" | null> {
+  out.found++;
+  if (!j.company_name) return null;
+  // Google gives the same posting a different job_id in each search (the Phoenix and the remote search both
+  // list many roles), so a result is known by employer, title and link instead.
+  const link = bestApplyLink(j.apply_options, j.share_link);
+  const id = `gj:${companyKey(j.company_name)}|${titleKey(j.title, j.location)}|${link && !/google\./.test(link) ? urlKey(link) : (j.location ?? "").toLowerCase()}`;
+  if (ctx.seen.has(id)) return null;
+  ctx.seen.add(id);
+  const target = only ? only(j) : undefined;
+  if (only && !target) return null;
+  if (STAFFING.test(j.company_name)) { out.skippedStaffing++; return null; }
+  if (offLimitsReason({ name: j.company_name })) return null;
+  if (!isRelevantFamily(classifyTitle(j.title).family)) return null;
+  const remote = !!j.detected_extensions?.work_from_home || /remote|anywhere/i.test(j.location ?? "");
+  const location = remote && !/remote/i.test(j.location ?? "") ? `Remote, ${j.location || "United States"}` : j.location || null;
+  if (!parseLocation(location, { remoteFlag: remote }).isUS) return null;
+  if (onsiteElsewhere(location, remote, j.description)) { out.skippedOnsite++; return null; }
+  // A job board named as the employer (Jobgether, Ladders, "Lead @ Sierra") is a repost, not a company (Nov 18).
+  if (aggregatorReason(j.company_name)) { out.skippedStaffing++; return null; }
+  if (!link) return null;
+  out.relevant++;
+
+  let company: Company | undefined = target ?? ctx.byName.get(companyKey(j.company_name));
+  if (!company) {
+    const base = slugify(j.company_name) || "company";
+    const slug = ctx.companies.some((c) => c.slug === base) ? `${base}-${Math.random().toString(36).slice(2, 6)}` : base;
+    company = await db.company.create({ data: { slug, name: j.company_name.trim(), category: JOB_SITE_CATEGORY, logoUrl: j.thumbnail ?? null, linkedinUrl: `https://www.linkedin.com/search/results/companies/?keywords=${encodeURIComponent(j.company_name)}`, addedBy: "job-site", profileSource: "Found on Google Jobs; not yet researched" } });
+    ctx.companies.push(company);
+    ctx.byName.set(companyKey(company.name), company);
+    out.companiesAdded++;
+  }
+  const posting: RawPosting = {
+    provider: GOOGLE_JOBS, externalId: id.slice(0, 500), title: j.title.trim(), location, isRemote: remote,
+    descriptionText: j.description ?? null, applyUrl: link, postedAt: postedDate(j.detected_extensions?.posted_at, ctx.now),
+  };
+  const r = await upsertPosting(db, company, posting, ctx.now);
+  if (r === "created") out.created++;
+  return r;
+}
+
 export async function runGoogleJobs(db: PrismaClient, opts: { fetchImpl?: FetchLike; now?: Date; force?: boolean; apiKey?: string } = {}): Promise<JobSiteOutcome> {
   const out: JobSiteOutcome = { status: "ok", searches: 0, found: 0, relevant: 0, created: 0, companiesAdded: 0, skippedStaffing: 0, skippedOnsite: 0, closed: 0 };
   const key = opts.apiKey ?? process.env.SERPAPI_API_KEY;
@@ -101,51 +164,11 @@ export async function runGoogleJobs(db: PrismaClient, opts: { fetchImpl?: FetchL
   const f = opts.fetchImpl ?? fetch;
 
   try {
-    const companies = await db.company.findMany();
-    const byName = new Map(companies.map((c) => [companyKey(c.name), c]));
-    const seen = new Set<string>();
+    const ctx = await resultContext(db, now);
     for (const s of SEARCHES) {
-      const url = `https://serpapi.com/search.json?engine=google_jobs&q=${encodeURIComponent(s.q)}&location=${encodeURIComponent(s.location)}&hl=en&gl=us&api_key=${encodeURIComponent(key)}`;
-      const r = await getJson<GJ>(f, url);
+      const r = await searchJobs(f, key, s.q, s.location);
       out.searches++;
-      if (r.error && !/hasn't returned any results/i.test(r.error)) throw new Error(`SerpApi: ${r.error}`);
-      for (const j of r.jobs_results ?? []) {
-        out.found++;
-        if (!j.company_name) continue;
-        // Google gives the same posting a different job_id in each search (the Phoenix and the remote search both
-        // list many roles), so a result is known by employer, title and link instead.
-        const link = bestApplyLink(j.apply_options, j.share_link);
-        const id = `gj:${companyKey(j.company_name)}|${titleKey(j.title, j.location)}|${link && !/google\./.test(link) ? urlKey(link) : (j.location ?? "").toLowerCase()}`;
-        if (seen.has(id)) continue;
-        seen.add(id);
-        if (STAFFING.test(j.company_name)) { out.skippedStaffing++; continue; }
-        if (offLimitsReason({ name: j.company_name })) continue;
-        if (!isRelevantFamily(classifyTitle(j.title).family)) continue;
-        const remote = !!j.detected_extensions?.work_from_home || /remote|anywhere/i.test(j.location ?? "");
-        const location = remote && !/remote/i.test(j.location ?? "") ? `Remote, ${j.location || "United States"}` : j.location || null;
-        if (!parseLocation(location, { remoteFlag: remote }).isUS) continue;
-        if (onsiteElsewhere(location, remote, j.description)) { out.skippedOnsite++; continue; }
-        // A job board named as the employer (Jobgether, Ladders, "Lead @ Sierra") is a repost, not a company (Nov 18).
-        if (aggregatorReason(j.company_name)) { out.skippedStaffing++; continue; }
-        const applyUrl = bestApplyLink(j.apply_options, j.share_link);
-        if (!applyUrl) continue;
-        out.relevant++;
-
-        let company: Company | undefined = byName.get(companyKey(j.company_name));
-        if (!company) {
-          const base = slugify(j.company_name) || "company";
-          const slug = companies.some((c) => c.slug === base) ? `${base}-${Math.random().toString(36).slice(2, 6)}` : base;
-          company = await db.company.create({ data: { slug, name: j.company_name.trim(), category: JOB_SITE_CATEGORY, logoUrl: j.thumbnail ?? null, linkedinUrl: `https://www.linkedin.com/search/results/companies/?keywords=${encodeURIComponent(j.company_name)}`, addedBy: "job-site", profileSource: "Found on Google Jobs; not yet researched" } });
-          companies.push(company);
-          byName.set(companyKey(company.name), company);
-          out.companiesAdded++;
-        }
-        const posting: RawPosting = {
-          provider: GOOGLE_JOBS, externalId: id.slice(0, 500), title: j.title.trim(), location, isRemote: remote,
-          descriptionText: j.description ?? null, applyUrl, postedAt: postedDate(j.detected_extensions?.posted_at, now),
-        };
-        if ((await upsertPosting(db, company, posting, now)) === "created") out.created++;
-      }
+      for (const j of r.jobs_results ?? []) await takeResult(db, j, ctx, out);
     }
     // Searches show a sample, so a role missing once is not gone; close Google-only roles unseen for two weeks.
     const stale = await db.job.findMany({ where: { status: "OPEN", manual: false, sources: { every: { provider: GOOGLE_JOBS, lastSeenAt: { lt: new Date(now.getTime() - STALE_DAYS * 86400e3) } }, some: {} } }, select: { id: true } });
