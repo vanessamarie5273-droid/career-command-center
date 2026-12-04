@@ -2,7 +2,7 @@
 // Modeled on the ServiceNow "Company Intelligence & Interview Prep" page she sent on Dec 3, 2026.
 //
 // Claude researches the company with web search (direction, financials, product push, acquisitions, pay reference
-// points), then fills a strict save_briefing tool. Her facts come only from her resume: any figure about her that
+// points), then fills a save_briefing tool. Her facts come only from her resume: any figure about her that
 // the resume does not hold is dropped before the briefing is saved, and her quota never appears. Company figures
 // and pay reference points are kept only with a link the search actually returned.
 //
@@ -21,7 +21,7 @@ export { BRIEFING_STALE_MS, MATCH_TAGS, briefingState, type Briefing, type Brief
 const MAX_TURNS = 6;
 
 // ---------------------------------------------------------------------------------------------
-// Shape (strict tool). Every field is required; null where the sources say nothing.
+// Shape. Every field is listed as required; null where the sources say nothing. (Not strict: see BriefingResult.)
 
 const str = { type: "string" } as const;
 const nstr = { type: ["string", "null"] } as const;
@@ -30,8 +30,7 @@ const arr = (items: unknown, description: string) => ({ type: "array", items, de
 
 const SAVE_TOOL: Anthropic.Beta.BetaTool = {
   name: "save_briefing",
-  description: "Save the finished one-page interview briefing. Call it exactly once, after your searches.",
-  strict: true,
+  description: "Save the finished one-page interview briefing. Call it exactly once, after your searches. Fill every field; use null where the sources say nothing.",
   input_schema: obj({
     subtitle: { ...str, description: "Company · role title, team or territory · location, e.g. 'ServiceNow · Sr CRM Account Executive, SLED, AZ/CO'" },
     about: obj({
@@ -70,39 +69,46 @@ const SAVE_TOOL: Anthropic.Beta.BetaTool = {
   }) as Anthropic.Beta.BetaTool["input_schema"],
 };
 
-const S = z.string().trim().max(2000);
-const N = S.nullable().transform((v) => (v ? v : null));
-const Url = z.object({ title: z.string().max(300), url: z.string() });
+// The tool is not strict: Anthropic compiles a strict schema into a grammar, and this one is too big for it
+// ("The compiled grammar is too large", Dec 4 2026). So the answer is checked here instead, leniently: a missing
+// or malformed field becomes empty, a bad item is dropped, and an unknown tag becomes Confirm. Only a briefing
+// with nothing in it fails (see writeBriefing).
+const S = z.string().trim().transform((v) => v.slice(0, 2000)).catch("");
+const N = z.string().trim().nullable().transform((v) => (v ? v.slice(0, 2000) : null)).catch(null);
+/** A list that keeps the items that parse and drops the rest. */
+const list = <T extends z.ZodTypeAny>(item: T, max: number) =>
+  z.array(z.unknown()).catch([]).transform((xs) => xs.flatMap((x) => { const r = item.safeParse(x); return r.success ? [r.data as z.output<T>] : []; }).slice(0, max));
+const Url = z.object({ title: S, url: z.string().trim() });
 export const BriefingResult = z.object({
   subtitle: S,
   about: z.object({
-    intro: z.array(z.object({ label: S, text: S })).max(8),
-    highlights: z.array(z.object({ group: S, items: z.array(z.object({ value: S, label: S })).max(8) })).max(4),
-    translation: z.array(z.object({ title: S, quote: S, proof: N })).max(8),
-  }),
+    intro: list(z.object({ label: S, text: S }), 8),
+    highlights: list(z.object({ group: S, items: list(z.object({ value: S, label: S }), 8) }), 4),
+    translation: list(z.object({ title: S, quote: S, proof: N }), 8),
+  }).catch({ intro: [], highlights: [], translation: [] }),
   company: z.object({
-    direction: z.array(z.object({ title: S, text: S, forYou: S })).max(6),
-    stats: z.array(z.object({ value: S, label: S, sourceUrl: z.string() })).max(6),
-    push: z.object({ heading: S, bullets: z.array(S).max(8) }),
-    acquisitions: z.array(z.object({ name: S, text: S })).max(6),
-    useIt: z.array(S).max(6),
-  }),
+    direction: list(z.object({ title: S, text: S, forYou: S }), 6),
+    stats: list(z.object({ value: S, label: S, sourceUrl: z.string() }), 6),
+    push: z.object({ heading: S, bullets: list(S, 8) }).catch({ heading: "", bullets: [] }),
+    acquisitions: list(z.object({ name: S, text: S }), 6),
+    useIt: list(S, 6),
+  }).catch({ direction: [], stats: [], push: { heading: "", bullets: [] }, acquisitions: [], useIt: [] }),
   role: z.object({
-    match: z.array(z.object({ requirement: S, source: S, align: S, tag: z.enum(MATCH_TAGS) })).max(12),
-    buyers: z.array(z.object({ solution: S, buyer: S, goal: S })).max(8),
+    match: list(z.object({ requirement: S, source: S, align: S, tag: z.enum(MATCH_TAGS).catch("Confirm") }), 12),
+    buyers: list(z.object({ solution: S, buyer: S, goal: S }), 8),
     differentiator: N,
-    gaps: z.array(z.object({ title: S, text: S })).max(6),
-    recruiterQuestions: z.array(z.object({ topic: S, question: S })).max(10),
-  }),
+    gaps: list(z.object({ title: S, text: S }), 6),
+    recruiterQuestions: list(z.object({ topic: S, question: S }), 10),
+  }).catch({ match: [], buyers: [], differentiator: null, gaps: [], recruiterQuestions: [] }),
   money: z.object({
     publishedPay: S,
     packageGoal: S,
-    references: z.array(z.object({ value: S, label: S, sourceUrl: z.string() })).max(6),
+    references: list(z.object({ value: S, label: S, sourceUrl: z.string() }), 6),
     referenceNote: N,
-    negotiate: z.array(z.object({ title: S, text: S, why: S })).max(10),
+    negotiate: list(z.object({ title: S, text: S, why: S }), 10),
     tip: N,
-  }),
-  sources: z.array(Url).max(24),
+  }).catch({ publishedPay: "", packageGoal: "", references: [], referenceNote: null, negotiate: [], tip: null }),
+  sources: list(Url, 24),
 });
 export type BriefingResult = z.infer<typeof BriefingResult>;
 
@@ -272,6 +278,10 @@ export function briefingContext(base: string, extra: { pay: string | null; herOt
   ].filter(Boolean).join("\n\n");
 }
 
+const INCOMPLETE = "The briefing came back incomplete. Try again.";
+/** The short reason inside an Anthropic error, without the JSON around it. */
+const apiReason = (e: InstanceType<typeof Anthropic.APIError>) => ((e.error as { error?: { message?: string } } | undefined)?.error?.message ?? e.message).slice(0, 200);
+
 let chain: Promise<unknown> = Promise.resolve();
 
 /** Writes one briefing into its saved row (already marked running). Never throws: a failure is saved on the row. */
@@ -280,11 +290,14 @@ export async function writeBriefing(db: PrismaClient, prepId: string, load: () =
     const l = await load();
     const { result, seen } = await runBriefing(l.company, l.title, l.context, deps);
     const briefing = cleanBriefing(result, { resumeText: l.resumeText, context: l.context, herOte: l.herOte, seen }, { company: l.company, title: l.title, publishedPay: l.publishedPay });
+    if (!briefing.role.match.length && !briefing.about.intro.length && !briefing.company.direction.length) throw new Error(INCOMPLETE);
     await db.interviewPrep.update({ where: { id: prepId }, data: { output: JSON.stringify({ status: "done", briefing } satisfies BriefingState) } });
   } catch (e) {
     const error = pauseMessage(e)
       ?? (e instanceof Anthropic.RateLimitError ? "Anthropic is rate-limiting requests. Try again in a minute."
-      : e instanceof z.ZodError ? "The briefing came back incomplete. Try again."
+      : e instanceof z.ZodError ? INCOMPLETE
+      // Anthropic's own errors arrive as raw JSON; say it in plain words and keep its short reason.
+      : e instanceof Anthropic.APIError ? `Anthropic couldn't write the briefing (error ${e.status ?? "unknown"}). Try again in a minute. If it happens again, share this: ${apiReason(e)}`
       : (e as Error).message || "The briefing failed");
     console.error(`briefing ${prepId}:`, error);
     await db.interviewPrep.update({ where: { id: prepId }, data: { output: JSON.stringify({ status: "error", error: error.slice(0, 500) } satisfies BriefingState) } }).catch(() => null);
