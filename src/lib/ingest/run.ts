@@ -7,10 +7,11 @@ import { scoreJob } from "../scoring";
 import { fetchBoard, discoverBoard } from "./providers";
 import { workdayPath, type KnownWorkdayJob } from "./workday";
 import { BoardNotFound, RateLimited, type FetchLike, type RawPosting } from "./types";
-import { isPaused, pauseOf, resetRateLimits } from "./http";
+import { isPaused, pauseOf, rateReport, resetRateLimits } from "./http";
 import { groupName, loadPauses, savePauses } from "./rateLimits";
 import { date, dateTime, range } from "../format";
-import { runGoogleJobs } from "./googleJobs";
+import { googleJobsConfigured, runGoogleJobs } from "./googleJobs";
+import { runWorkdayFallback } from "./workdayFallback";
 
 export type CompanyOutcome = { company: string; status: "ok" | "error" | "not_found" | "unsupported" | "pending" | "paused" | "skipped"; fetched: number; relevant: number; created: number; updated: number; closed: number; error?: string };
 
@@ -188,6 +189,13 @@ async function knownWorkdayJobs(db: PrismaClient, companyId: string) {
   return known;
 }
 
+/** Workday is still limiting the app: paused from an earlier refresh or limited again this one, and it has not answered
+ *  this refresh. Once it answers, the saved pause is cleared and the Workday boards take over from Google Jobs. */
+export function workdayStillLimited(group = "myworkdayjobs.com") {
+  const { limited, served } = rateReport();
+  return limited.includes(group) || isPaused(group) || (!!pauseOf(group) && !served.includes(group));
+}
+
 /** Providers whose boards all share one rate limit (rateGroup in http.ts). */
 export const PROVIDER_GROUP: Partial<Record<string, string>> = { WORKDAY: "myworkdayjobs.com" };
 const providerName = (p: string) => `${p[0]}${p.slice(1).toLowerCase()}`;
@@ -259,7 +267,7 @@ export async function ingestCompany(db: PrismaClient, listed: Company, f: FetchL
       // not failed: it is the job site asking the app to slow down, and the app tries again on its own.
       const kept = await db.job.count({ where: { companyId: company.id, status: "OPEN", sources: { some: { provider } } } }).catch(() => 0);
       const since = e.group ? pauseOf(e.group)?.since : undefined;
-      msg = `Paused: ${providerName(provider)} is limiting requests from the app${since ? ` (since ${date(new Date(since))})` : ""}. Keeping the ${kept} saved opening${kept === 1 ? "" : "s"}${company.lastIngestedAt ? ` from ${date(company.lastIngestedAt)}` : ""}; the app tries again on its own.`;
+      msg = `Paused: ${providerName(provider)} is limiting requests from the app${since ? ` (since ${date(new Date(since))})` : ""}. Keeping the ${kept} saved opening${kept === 1 ? "" : "s"}${company.lastIngestedAt ? ` from ${date(company.lastIngestedAt)}` : ""}; the app tries again on its own.${provider === "WORKDAY" && googleJobsConfigured() ? " Meanwhile its sales openings are looked up on Google Jobs." : ""}`;
       const saved = await db.company.update({ where: { id: company.id }, data: { atsStatus: "paused", atsError: msg, atsCheckedAt: new Date() } }).catch(() => null);
       return saved ? { ...out, status: "paused", error: msg } : { ...out, status: "skipped", error: "Company was merged or removed during the refresh" };
     }
@@ -328,7 +336,7 @@ export async function runIngestion(db: PrismaClient, opts: { trigger: string; co
   // One full refresh at a time: the hourly job, the morning job and the button used to pile up on each other.
   if (!opts.companyIds) {
     const busy = await activeRun(db);
-    if (busy) return { runId: busy.id, status: "skipped" as const, fetched: 0, relevant: 0, created: 0, updated: 0, closed: 0, errors: 0, companies: 0, outcomes: [] as CompanyOutcome[], googleJobs: null };
+    if (busy) return { runId: busy.id, status: "skipped" as const, fetched: 0, relevant: 0, created: 0, updated: 0, closed: 0, errors: 0, companies: 0, outcomes: [] as CompanyOutcome[], googleJobs: null, workdayFallback: null };
   }
   const run = await db.ingestionRun.create({ data: { trigger: opts.trigger } });
   // Rate limits that outlast a refresh are saved between refreshes (each hourly refresh is a new process).
@@ -356,6 +364,10 @@ export async function runIngestion(db: PrismaClient, opts: { trigger: string; co
   // Google Jobs adds employers that are not on the list yet; only on a full refresh, at most once a day.
   const googleJobs = opts.companyIds ? null : await runGoogleJobs(db, { fetchImpl: opts.fetchImpl, now: run.startedAt });
   if (googleJobs) { tot.relevant += googleJobs.relevant; tot.created += googleJobs.created; tot.closed += googleJobs.closed; }
+  // While Workday limits the app, its companies' openings are looked up on Google Jobs instead, a few companies per refresh (Dec 4).
+  const workdayFallback = opts.companyIds ? null : await runWorkdayFallback(db, { workdayLimited: workdayStillLimited(), fetchImpl: opts.fetchImpl, now: run.startedAt })
+    .catch((e: Error) => ({ status: "error" as const, relevant: 0, created: 0, error: e?.message }));
+  if (workdayFallback) { tot.relevant += workdayFallback.relevant; tot.created += workdayFallback.created; }
   // Fold any copies of one opening into one job before anything counts or alerts on them.
   const merged = await mergeDuplicateJobs(db, run.startedAt).catch(() => null);
   if (merged?.removed) tot.created = Math.max(0, tot.created - merged.removed);
@@ -384,7 +396,7 @@ export async function runIngestion(db: PrismaClient, opts: { trigger: string; co
     const paused = pause ? outcomes.filter((o) => o.status === "paused" && cs.includes(o.company)).length || cs.length : 0;
     const status = !cs.length ? "not_configured" : pause ? "paused" : errs === 0 ? "connected" : errs === cs.length ? "error" : "degraded";
     const detail = pause
-      ? `${cs.length} companies, ${paused} paused: ${providerName(p)} has been limiting the app's requests since ${date(new Date(pause.since))}. Saved openings are kept; next try after ${dateTime(new Date(pause.until))}.${errs ? ` ${errs} other errors.` : ""}`
+      ? `${cs.length} companies, ${paused} paused: ${providerName(p)} has been limiting the app's requests since ${date(new Date(pause.since))}. Saved openings are kept${p === "WORKDAY" && workdayFallback && workdayFallback.status !== "not_configured" ? " and new ones are looked up on Google Jobs meanwhile" : ""}; next try after ${dateTime(new Date(pause.until))}.${errs ? ` ${errs} other errors.` : ""}`
       : `${cs.length} companies, ${errs} errors in last run`;
     await db.integrationStatus.upsert({
       where: { id: p.toLowerCase() },
@@ -403,7 +415,7 @@ export async function runIngestion(db: PrismaClient, opts: { trigger: string; co
     update: { status: dStatus, detail: dDetail, checkedAt: new Date() },
   });
   if (googleJobs?.status === "error") await db.alert.create({ data: { kind: "integration_error", title: "Google Jobs search failed", body: googleJobs.error, link: "/settings" } });
-  return { runId: run.id, status, ...tot, companies: companies.length, outcomes, googleJobs };
+  return { runId: run.id, status, ...tot, companies: companies.length, outcomes, googleJobs, workdayFallback };
 }
 
 const ALERTED = "feed_alerts";

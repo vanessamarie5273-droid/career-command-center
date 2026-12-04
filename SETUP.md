@@ -9,7 +9,7 @@
 | Microsoft (Azure free account), optional | Lets the app read your Outlook job inbox, save follow-up drafts and send your alerts | Free (app registrations cost nothing) |
 | Resend (resend.com), optional | Sends email alerts and the 6:00 AM briefing. Not needed once Outlook is connected | Free tier is enough |
 | Anthropic Console (console.anthropic.com), optional | Powers the assistant, the tailoring suggestions and the Application Kit | Pay per use (a kit is five Claude calls) |
-| SerpApi (serpapi.com), optional | Searches Google Jobs once a day for Phoenix and remote sales roles at employers not on your company list | The app uses about 180 searches a month; check the free plan's monthly limit and upgrade if it is lower |
+| SerpApi (serpapi.com), optional | Searches Google Jobs once a day for Phoenix and remote sales roles at employers not on your company list, and, while Workday is limiting the app, for the Workday companies' own sales roles | The daily searches use about 390 a month. Workday companies get only the searches left over (up to 9 a day); the app checks the plan's balance first and never runs the daily searches dry |
 
 The app works without Resend and Anthropic. Without them, briefings are still generated and shown in the app, and the assistant page says it is not configured.
 
@@ -45,6 +45,8 @@ Google has no public jobs feed, so the app reads Google Jobs results through Ser
 3. In the app, click **Refresh job feeds**. **Settings → Integrations → Google Jobs** shows how many roles were found.
 
 The app searches once a day (six searches: enterprise and strategic AE, business development director, sales development manager and regional sales director in the Phoenix area, plus remote enterprise AE). Each result is matched to a company on your list, or the employer is added under "Found on Google Jobs". Staffing-agency posts are skipped. The employer's own apply link is used when Google has one. A role the employer's job board already lists keeps the employer's posting.
+
+**While Workday is limiting the app.** Workday has answered the app's server with "too many requests" since mid-November, so its 18 companies are paused. During a pause the app searches Google Jobs for each paused Workday company by name instead (up to 3 companies per refresh, 9 a day, each about every 2 days, taking turns between account executive, sales director and business development searches). Only that company's sales roles that fit your location rules are saved, with the company's own Workday link when Google has it, and a role the app already has counts as the same job. Before searching, the app reads the SerpApi balance (free, not counted) and keeps enough for the daily searches until the plan renews. Settings shows the line **Workday companies via Google Jobs** while this is running. When Workday answers again, the Workday boards take over and these searches stop.
 
 ### Other hosts
 
