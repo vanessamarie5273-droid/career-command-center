@@ -153,6 +153,41 @@ describe("writing a briefing", () => {
     expect(briefingState((await prisma.interviewPrep.findUniqueOrThrow({ where: { id: prep.id } })).output)).toEqual({ status: "error", error: "The briefing came back incomplete. Try again." });
   });
 
+  it("sends the answer format without strict mode, which Anthropic can't compile at this size (Dec 4)", async () => {
+    const calls: Anthropic.Beta.MessageCreateParamsNonStreaming[] = [];
+    const create = vi.fn(async (p: Anthropic.Beta.MessageCreateParamsNonStreaming) => { calls.push(p); return { stop_reason: "tool_use", content: [search, save(raw())] } as unknown as Anthropic.Beta.BetaMessage; });
+    await runBriefing("Acme", "Enterprise AE", ctx, { create });
+    const tool = calls[0].tools?.find((t) => (t as { name?: string }).name === "save_briefing") as { strict?: boolean };
+    expect(tool.strict).toBeUndefined();
+  });
+
+  it("keeps what parses when the answer is loose: drops bad items, fills missing fields, fixes unknown tags", () => {
+    const r = BriefingResult.parse({
+      subtitle: "Acme · AE",
+      about: { intro: [{ label: "Background", text: "9+ years at SAP" }, "not an object"], highlights: "oops" },
+      role: { match: [{ requirement: "Enterprise sales", source: "Job listing", align: "9+ years at SAP.", tag: "Excellent" }] },
+      money: { negotiate: [{ title: "Equity", text: "Ask for RSUs." }] },
+    });
+    expect(r.about.intro).toHaveLength(1);
+    expect(r.about.highlights).toEqual([]);
+    expect(r.about.translation).toEqual([]);
+    expect(r.role.match[0].tag).toBe("Confirm");
+    expect(r.company.push).toEqual({ heading: "", bullets: [] });
+    expect(r.money.negotiate[0]).toEqual({ title: "Equity", text: "Ask for RSUs.", why: "" });
+    expect(r.sources).toEqual([]);
+  });
+
+  it("explains an Anthropic error in plain words instead of raw JSON", async () => {
+    const c = await makeCompany(prisma, { name: "Acme" });
+    const app = await prisma.application.create({ data: { companyId: c.id, title: "Enterprise AE" } });
+    const prep = await prisma.interviewPrep.create({ data: { applicationId: app.id, kind: "briefing", persona: "all", output: JSON.stringify({ status: "running", startedAt: new Date().toISOString() }) } });
+    const { default: Sdk } = await import("@anthropic-ai/sdk");
+    const err = new Sdk.BadRequestError(400, { type: "error", error: { type: "invalid_request_error", message: "The compiled grammar is too large." } }, "400 {...}", new Headers());
+    await writeBriefing(prisma, prep.id, async () => ({ company: "Acme", title: "Enterprise AE", context: ctx, resumeText: RESUME, herOte: null, publishedPay: null }), { create: async () => { throw err; } });
+    const s = briefingState((await prisma.interviewPrep.findUniqueOrThrow({ where: { id: prep.id } })).output);
+    expect(s).toEqual({ status: "error", error: "Anthropic couldn't write the briefing (error 400). Try again in a minute. If it happens again, share this: The compiled grammar is too large." });
+  });
+
   it("treats a run left running by a restart as failed", () => {
     const old = JSON.stringify({ status: "running", startedAt: new Date(Date.now() - 20 * 60_000).toISOString() });
     expect(briefingState(old).status).toBe("error");
