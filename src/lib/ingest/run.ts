@@ -12,6 +12,9 @@ import { groupName, loadPauses, savePauses } from "./rateLimits";
 import { date, dateTime, range } from "../format";
 import { googleJobsConfigured, runGoogleJobs } from "./googleJobs";
 import { runWorkdayFallback } from "./workdayFallback";
+import { WATCHLIST_SLUGS } from "@/data/watchlist";
+import { postedWithin } from "../jobFilters";
+import { homeOrRemote, NEW_POSTING_DAYS } from "../instantAlerts";
 
 export type CompanyOutcome = { company: string; status: "ok" | "error" | "not_found" | "unsupported" | "pending" | "paused" | "skipped"; fetched: number; relevant: number; created: number; updated: number; closed: number; error?: string };
 
@@ -379,6 +382,9 @@ export async function runIngestion(db: PrismaClient, opts: { trigger: string; co
   const minScore = user?.alertMinScore ?? 80;
   const fresh = await db.job.findMany({ where: { firstSeenAt: { gte: run.startedAt }, status: "OPEN", category: { in: ["MAIN", "STRETCH", "RELOCATION"] }, score: { gte: minScore } }, include: { company: true } });
   for (const j of fresh) if (!before.has(j.id)) await db.alert.create({ data: { kind: "new_high_score_job", title: `New ${j.score}-point match: ${j.title} at ${j.company.name}`, body: j.location ?? undefined, link: `/jobs/${j.id}` } });
+  // Every newly posted role at her growth watchlist companies that fits where she lives, whatever its score (Dec 9).
+  const watched = await db.job.findMany({ where: { firstSeenAt: { gte: run.startedAt }, status: "OPEN", category: { in: ["MAIN", "STRETCH"] }, score: { lt: minScore }, company: { slug: { in: WATCHLIST_SLUGS } }, AND: [postedWithin(NEW_POSTING_DAYS, new Date())] }, include: { company: true } });
+  for (const j of watched) if (!before.has(j.id) && homeOrRemote(j)) await db.alert.create({ data: { kind: "new_high_score_job", title: `Growth Watchlist: ${j.title} at ${j.company.name} (${j.score}-point match)`, body: j.location ?? undefined, link: `/jobs/${j.id}` } });
   const errored = outcomes.filter((o) => o.status === "error");
   const rl = await savePauses(db, pausedBefore).catch(() => ({ started: [], recovered: [] as string[], paused: pausedBefore as Record<string, { until: number; since: number; strikes: number }> }));
   await alertOnce(db, outcomes, errored);

@@ -32,6 +32,16 @@ export const GROWTH: Record<string, [score: number, thesis: string]> = {
   floqast: [60, "Established close management; moderate growth"],
   pigment: [76, "Planning platform winning against legacy FP&A tools"],
   campfire: [74, "AI-native ERP, early stage with strong funding"],
+  // Growth watchlist additions (Dec 9), from the growth signals she shared; confirm against current results.
+  omnea: [82, "Agentic procurement; revenue reported tripling three years running"],
+  "oro-labs": [78, "Procurement orchestration over SAP Ariba and Coupa; $100M Series C (Mar 2026)"],
+  zip: [80, "Spend orchestration leader; customer count up about a third in 2025"],
+  arkestro: [70, "Predictive procurement, early stage, headcount growing"],
+  levelpath: [76, "AI-native procurement winning against legacy suites; $55M Series B"],
+  appzen: [70, "Autonomous finance audit and AP; $180M Series D"],
+  didero: [72, "Autonomous procurement agents, early stage; $30M Series A (Feb 2026)"],
+  cognite: [68, "Industrial AI data platform; steady enterprise expansion"],
+  permitflow: [74, "AI permitting for construction, early and growing"],
   anaplan: [50, "Private-equity owned planning leader; slow growth"],
   // Healthcare
   commure: [74, "Ambient AI and revenue cycle tools across health systems"],

@@ -7,7 +7,7 @@ export type RoleFamily =
 
 export type Seniority = "IC" | "SENIOR_IC" | "MANAGER" | "DIRECTOR" | "HEAD" | "VP" | "EXEC";
 
-const NOT_SALES = /\b(engineer(ing)?|developer|scientist|researcher|designer|counsel|attorney|lawyer|paralegal|accountant|payroll|recruit(er|ing)|talent|people partner|hr\b|support (engineer|specialist)|technician|nurse|physician|clinician|pharmacist|analyst(?! relations)|operations (analyst|specialist)|data entry|intern|internship|apprentice|solutions? (engineer|architect|consultant)|sales engineer|pre-?sales|customer success (manager|associate)|implementation|onboarding|deal desk|revenue operations|commercial (operations|ops|excellence)|growth marketing|marketing (planning|operations|ops|strategy)|demand gen(eration)?|sales operations|rev ?ops|enablement (specialist|manager)|marketing (manager|specialist)|product marketing|content|copywriter|writer|editor|social media|event|executive assistant|administrative|office manager|facilities|it (support|specialist)|security (engineer|analyst)|procurement (specialist|manager)|buyer|bookkeeper|controller|tax|treasury|audit)\b/i;
+const NOT_SALES = /\b(engineer(ing)?|developer|scientist|researcher|designer|counsel|attorney|lawyer|paralegal|accountant|payroll|recruit(er|ing)|talent|people partner|hr\b|support (engineer|specialist)|technician|nurse|physician|clinician|pharmacist|analyst(?! relations)|operations (analyst|specialist)|data entry|intern|internship|apprentice|solutions? (engineer|architect|consultant)|architect|sales engineer|pre[- ]?sales|customer success (manager|associate)|implementation|onboarding|deal desk|revenue operations|commercial (operations|ops|excellence)|growth marketing|marketing (planning|operations|ops|strategy)|demand gen(eration)?|sales operations|rev ?ops|enablement (specialist|manager)|marketing (manager|specialist)|product marketing|content|copywriter|writer|editor|social media|event|executive assistant|administrative|office manager|facilities|it (support|specialist)|security (engineer|analyst)|procurement (specialist|manager)|buyer|bookkeeper|controller|tax|treasury|audit)\b/i;
 
 // Finance roles that match on "revenue". Checked apart from NOT_SALES so an Account Executive selling billing or accounting software still counts.
 const FINANCE_ROLE = /\b(accounting|revenue (recognition|assurance|cycle|integrity)|billing|collections|fp ?& ?a|financial (planning|reporting|analysis))\b/i;
@@ -22,7 +22,7 @@ const PARTNER_ROLE = /\b(partnerships?|alliances?|ecosystems?|channels?|(?<!clie
 
 // Growth and program management are off target too (Nov 12). A growth title is kept only when it is plainly a selling role,
 // e.g. "Growth Account Executive" or "Sales Manager, Growth"; "Growth Manager" or "Head of Growth" is excluded.
-const PROGRAM_ROLE = /\b(program(me)? (manager|management|lead|leader|director|specialist|coordinator|analyst|owner)|(director|head|vp|vice president) (of )?programs?)\b/;
+const PROGRAM_ROLE = /\b(program(me)?s? (manager|management|lead|leader|director|specialist|coordinator|analyst|owner)|(director|head|vp|vice president) (of )?programs?)\b/;
 const GROWTH_ROLE = /\bgrowth\b/;
 const SELLS = /\b(sales|account executive|\bae\b|account director|account manager|business development|sales development|bdrs?|sdrs?)\b/;
 
