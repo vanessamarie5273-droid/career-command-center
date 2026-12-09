@@ -8,7 +8,7 @@ import { getJson } from "./http";
 import type { FetchLike } from "./types";
 import { companyKey } from "../companyMerge";
 import { dateTime, date } from "../format";
-import { SEARCHES, resultContext, searchJobs, takeResult, type GJResult } from "./googleJobs";
+import { SEARCHES, dailySearchBudget, resultContext, searchJobs, takeResult, type GJResult } from "./googleJobs";
 
 export const STATUS_ID = "workday_fallback";
 const STATE_ID = "workday_fallback_state";
@@ -33,6 +33,9 @@ type Account = { total_searches_left?: number; plan_searches_left?: number; plan
 /** Searches that can go to Workday companies without running the daily Google searches dry before the plan renews.
  *  null when the account could not be read. */
 export function spareSearches(acct: Account | null, now: Date, daily = SEARCHES.length): number | null {
+  // While the daily Google searches themselves have to be spread out to last the month, nothing is spare (Dec 9).
+  const paced = dailySearchBudget(acct, now);
+  if (paced != null && paced < daily) return 0;
   const left = acct?.total_searches_left ?? acct?.plan_searches_left;
   if (left == null || !Number.isFinite(left)) return null;
   const renews = acct?.plan_renewal_date ? new Date(`${acct.plan_renewal_date}T00:00:00Z`) : new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));

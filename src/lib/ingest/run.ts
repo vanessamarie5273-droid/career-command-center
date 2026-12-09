@@ -178,6 +178,24 @@ export async function closeMissing(db: PrismaClient, companyId: string, provider
   return closed;
 }
 
+/** A saved opening no feed has listed for this long leaves the feed (closed, with a note). Healthy boards see their
+ *  openings every hour and Google Jobs closes its own after 14 days, so this only reaches roles whose board is paused
+ *  or gone. If the board lists the role again, it reopens. Roles she saved or applied to are left alone. */
+export const UNVERIFIED_DAYS = 21;
+export async function closeUnverified(db: PrismaClient, now: Date) {
+  const cutoff = new Date(now.getTime() - UNVERIFIED_DAYS * 86400e3);
+  const stale = await db.job.findMany({
+    where: { status: "OPEN", manual: false, applications: { none: {} }, sources: { some: {}, every: { lastSeenAt: { lt: cutoff } } } },
+    select: { id: true, sources: { select: { provider: true, lastSeenAt: true } } },
+  });
+  for (const j of stale) {
+    const last = new Date(Math.max(...j.sources.map((x) => x.lastSeenAt.getTime())));
+    await db.job.update({ where: { id: j.id }, data: { status: "CLOSED", closedAt: now } });
+    await db.jobEvent.create({ data: { jobId: j.id, kind: "closed", detail: `Not confirmed by any job feed since ${date(last)} (its board is paused or gone); reopens if it is listed again`, at: now } });
+  }
+  return stale.length;
+}
+
 /** Saved Workday roles for this company, so a refresh only fetches descriptions for roles it has not seen. */
 async function knownWorkdayJobs(db: PrismaClient, companyId: string) {
   // Roles saved without a description are listed too, so the next read keeps their id (a role first read while its
@@ -249,6 +267,11 @@ export async function ingestCompany(db: PrismaClient, listed: Company, f: FetchL
       opts.workdayBudget.left--;
     }
     const board = await fetchBoard(provider, token!, f, provider === "WORKDAY" ? { workdayKnown: await knownWorkdayJobs(db, company.id) } : {});
+    // A board that listed dozens of openings and now answers with none has almost always moved (the old one is left empty).
+    // Closing every saved role and calling it healthy hid that; keep them and say so in Settings (Dec 9).
+    if (board.postings.length === 0 && (company.totalOpenings ?? 0) >= EMPTY_BOARD_MIN) {
+      throw new Error(`The ${providerName(provider)} board "${token}" answered with no openings, after listing ${company.totalOpenings}. It has probably moved; saved openings are kept until it is fixed.`);
+    }
     out.fetched = board.postings.length;
     const now = new Date();
     for (const p of board.postings) {
@@ -296,6 +319,8 @@ async function pool<T, R>(items: T[], n: number, fn: (t: T) => Promise<R>): Prom
   return results;
 }
 
+/** A board that listed at least this many openings is not believed when it suddenly lists none. */
+export const EMPTY_BOARD_MIN = 20;
 /** Companies without a public job board are looked up again after this many days. */
 export const REPROBE_DAYS = 3;
 /** A lookup that a rate limit or outage cut short is tried again after this many hours. */
@@ -372,6 +397,9 @@ export async function runIngestion(db: PrismaClient, opts: { trigger: string; co
     .catch((e: Error) => ({ status: "error" as const, relevant: 0, created: 0, error: e?.message }));
   if (workdayFallback) { tot.relevant += workdayFallback.relevant; tot.created += workdayFallback.created; }
   // Fold any copies of one opening into one job before anything counts or alerts on them.
+  // Openings from a board the app can no longer read (Workday paused since Nov 22, xAI's and Abnormal's boards gone) used to
+  // stay open forever with nothing checking them, so the same stale roles showed week after week (Dec 9).
+  if (!opts.companyIds) tot.closed += await closeUnverified(db, new Date()).catch(() => 0);
   const merged = await mergeDuplicateJobs(db, run.startedAt).catch(() => null);
   if (merged?.removed) tot.created = Math.max(0, tot.created - merged.removed);
   const status = tot.errors === 0 ? "ok" : tot.errors < companies.length ? "partial" : "failed";

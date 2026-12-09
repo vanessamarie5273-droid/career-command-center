@@ -39,6 +39,32 @@ export const SEARCHES: { q: string; location: string }[] = [
   { q: "inside sales manager remote", location: US },
 ];
 
+/** SerpApi's account page (free to call, not counted as a search). */
+export type SerpAccount = { total_searches_left?: number; plan_searches_left?: number; plan_renewal_date?: string | null; error?: string };
+export const serpAccount = (f: FetchLike, key: string) => getJson<SerpAccount>(f, `https://serpapi.com/account.json?api_key=${encodeURIComponent(key)}`).catch(() => null);
+/** Searches always left over at the end of the month. */
+export const SEARCH_RESERVE = 10;
+export const searchesLeft = (acct: SerpAccount | null) => { const n = acct?.total_searches_left ?? acct?.plan_searches_left; return n != null && Number.isFinite(n) ? n : null; };
+/** Whole days until the plan's searches renew (the 1st of next month when SerpApi gives no date). */
+export function daysToRenewal(acct: SerpAccount | null, now: Date) {
+  const renews = acct?.plan_renewal_date ? new Date(`${acct.plan_renewal_date}T00:00:00Z`) : new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
+  return Math.max(1, Math.ceil((renews.getTime() - now.getTime()) / 86400e3));
+}
+/** How many searches a day the searches left can pay for until the plan renews; null when the account could not be read. */
+export function dailySearchBudget(acct: SerpAccount | null, now: Date): number | null {
+  const left = searchesLeft(acct);
+  if (left == null) return null;
+  return Math.max(0, Math.floor((left - SEARCH_RESERVE) / daysToRenewal(acct, now)));
+}
+/** Today's searches: all of them, or `n` of them taking turns by day, so every search still runs every few days. */
+export function todaysSearches(n: number | null, now: Date) {
+  if (n == null || n >= SEARCHES.length) return SEARCHES;
+  if (n <= 0) return [];
+  const day = Math.floor((now.getTime() - 7 * 3600e3) / 86400e3); // the Arizona date
+  const start = (day * n) % SEARCHES.length;
+  return Array.from({ length: n }, (_, i) => SEARCHES[(start + i) % SEARCHES.length]);
+}
+
 /**
  * She lives in the Phoenix area: a Google result that is fully on-site in another state is not pulled (Nov 28).
  * Remote, hybrid (office days are often optional) and Arizona roles are kept; so is a location that names no state.
@@ -164,8 +190,21 @@ export async function runGoogleJobs(db: PrismaClient, opts: { fetchImpl?: FetchL
   const f = opts.fetchImpl ?? fetch;
 
   try {
+    // Her SerpApi plan may not cover all 13 searches every day (the free plan is 250 a month). Rather than run dry mid-month
+    // and stop finding Google roles for weeks (154 left on Dec 8 with the plan renewing Jan 2), the searches are spread out
+    // so they last until the plan renews (Dec 9).
+    const acct = await serpAccount(f, key);
+    const budget = dailySearchBudget(acct, now);
+    const today = todaysSearches(budget, now);
+    const renewal = acct?.plan_renewal_date ? ` on ${new Date(`${acct.plan_renewal_date}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })}` : "";
+    const pacing = today.length < SEARCHES.length ? `Running ${today.length} of the ${SEARCHES.length} searches a day, taking turns, so the ${searchesLeft(acct)} searches left last until the plan renews${renewal}; a bigger SerpApi plan runs all ${SEARCHES.length} daily. ` : "";
+    if (!today.length) {
+      const detail = `No Google searches left until the plan renews${renewal} (${searchesLeft(acct)} left, ${SEARCH_RESERVE} kept in reserve). Roles already found stay. A bigger SerpApi plan would resume the daily searches.`;
+      await db.integrationStatus.upsert({ where: { id: STATUS_ID }, create: { id: STATUS_ID, name: "Google Jobs", status: "degraded", detail, checkedAt: now }, update: { status: "degraded", detail, checkedAt: now } });
+      return { ...out, status: "skipped" };
+    }
     const ctx = await resultContext(db, now);
-    for (const s of SEARCHES) {
+    for (const s of today) {
       const r = await searchJobs(f, key, s.q, s.location);
       out.searches++;
       for (const j of r.jobs_results ?? []) await takeResult(db, j, ctx, out);
@@ -177,7 +216,7 @@ export async function runGoogleJobs(db: PrismaClient, opts: { fetchImpl?: FetchL
       await db.jobEvent.create({ data: { jobId: j.id, kind: "closed", detail: `Not seen in Google Jobs for ${STALE_DAYS} days`, at: now } });
     }
     out.closed = stale.length;
-    const detail = `${out.searches} searches, ${out.relevant} sales roles, ${out.created} new, ${out.companiesAdded} companies added, ${out.skippedStaffing} job-board and staffing-agency posts skipped, ${out.skippedOnsite} on-site roles in other states skipped`;
+    const detail = `${pacing}${out.searches} searches, ${out.relevant} sales roles, ${out.created} new, ${out.companiesAdded} companies added, ${out.skippedStaffing} job-board and staffing-agency posts skipped, ${out.skippedOnsite} on-site roles in other states skipped`;
     await db.integrationStatus.upsert({ where: { id: STATUS_ID }, create: { id: STATUS_ID, name: "Google Jobs", status: "connected", detail, checkedAt: now }, update: { status: "connected", detail, checkedAt: now } });
     return out;
   } catch (e) {
