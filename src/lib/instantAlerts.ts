@@ -11,6 +11,7 @@ import type { Fetch } from "./mail/outlook";
 import { appBase } from "./appUrl";
 import { bestAccomplishment, ensureFitBriefs, type FitBrief } from "./briefingFit";
 import { APP_NAME, APP_SHORT } from "./brand";
+import { WATCHLIST_SLUGS, isWatchlisted } from "@/data/watchlist";
 
 const HOUR = 3600_000;
 /** Only roles found recently: a role that waited longer than this is in the morning briefing instead. */
@@ -44,10 +45,11 @@ export function placeLabel(j: LocatedJob) {
 export async function instantAlertJobs(db: PrismaClient, minScore: number, now = new Date()) {
   const cap = await companyCap(db);
   const jobs = await db.job.findMany({
-    where: { id: { in: cap.ids }, alertedAt: null, status: "OPEN", dismissed: false, category: { in: ALERT_CATEGORIES }, firstSeenAt: { gte: new Date(now.getTime() - WINDOW_HOURS * HOUR) }, ...NOT_APPLIED, AND: [postedWithin(NEW_POSTING_DAYS, now)] },
+    // Her growth watchlist companies are watched in full: no 3-per-company limit and no score threshold (Dec 9).
+    where: { OR: [{ id: { in: cap.ids } }, { company: { slug: { in: WATCHLIST_SLUGS } } }], alertedAt: null, status: "OPEN", dismissed: false, category: { in: ALERT_CATEGORIES }, firstSeenAt: { gte: new Date(now.getTime() - WINDOW_HOURS * HOUR) }, ...NOT_APPLIED, AND: [postedWithin(NEW_POSTING_DAYS, now)] },
     include: { company: true }, orderBy: { score: "desc" },
   });
-  return jobs.filter((j) => (effectiveScore(j) ?? 0) >= minScore && homeOrRemote(j));
+  return jobs.filter((j) => ((effectiveScore(j) ?? 0) >= minScore || isWatchlisted(j.company.slug)) && homeOrRemote(j));
 }
 
 type AlertJob = Awaited<ReturnType<typeof instantAlertJobs>>[number];
@@ -91,8 +93,9 @@ export function alertEmail(input: AlertJob[] | AlertRole[], base: string) {
   const home = isWeb(base) ? base.replace(/\/+$/, "") : "";
   const top = roles[0].jobs[0];
   const companies = [...new Set(roles.map((r) => r.jobs[0].company.name))];
+  const watched = (j: AlertJob) => isWatchlisted(j.company.slug);
   const subject = roles.length === 1
-    ? `New ${effectiveScore(top)}-point match: ${top.title} at ${top.company.name}`
+    ? watched(top) ? `Growth Watchlist: ${top.title} at ${top.company.name} (${effectiveScore(top)}-point match)` : `New ${effectiveScore(top)}-point match: ${top.title} at ${top.company.name}`
     : `${roles.length} new high-fit roles: ${companies.slice(0, 3).join(", ")}${companies.length > 3 ? " and more" : ""}`;
 
   const cards = roles.map(({ jobs, why }) => {
@@ -100,7 +103,7 @@ export function alertEmail(input: AlertJob[] | AlertRole[], base: string) {
     const mine = home ? `${home}/jobs/${j.id}` : j.applyUrl;
     const pay = money(j.oteMax ?? j.oteMin) ? `${money(j.oteMax ?? j.oteMin)} OTE` : money(j.salaryMax ?? j.salaryMin) ? `${money(j.salaryMax ?? j.salaryMin)} base` : null;
     const places = [...new Set(jobs.map(placeLabel))].join(" or ");
-    const facts = [esc(j.company.name), esc(places), pay ? `<b style="color:${BRAND}">${pay}</b>` : `<span style="color:${MUTED}">Pay not published</span>`].join(`<span style="color:#b9acf5">&nbsp;&nbsp;|&nbsp;&nbsp;</span>`);
+    const facts = [watched(j) ? `<b style="color:${MAGENTA}">Growth Watchlist</b>` : null, esc(j.company.name), esc(places), pay ? `<b style="color:${BRAND}">${pay}</b>` : `<span style="color:${MUTED}">Pay not published</span>`].filter(Boolean).join(`<span style="color:#b9acf5">&nbsp;&nbsp;|&nbsp;&nbsp;</span>`);
     return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;margin:0 0 14px;border:1px solid ${LINE};border-radius:12px;background-color:#ffffff">
 <tr><td bgcolor="${BRAND}" style="${GRAD(90)};height:5px;line-height:5px;font-size:0;border-radius:12px 12px 0 0">&nbsp;</td></tr>
 <tr><td style="padding:16px 18px 18px">
@@ -129,7 +132,7 @@ export function alertEmail(input: AlertJob[] | AlertRole[], base: string) {
 </td></tr>
 <tr><td bgcolor="#faf8ff" style="background-color:#faf8ff;padding:16px 16px 4px;border:1px solid ${LINE};border-top:0;border-radius:0 0 12px 12px">
 ${cards}
-<div style="${FONT};color:${MUTED};font-size:12px;line-height:18px;margin:2px 2px 12px">Early applicants get read first. Sent for new roles at or above your alert threshold; change it in Settings.</div>
+<div style="${FONT};color:${MUTED};font-size:12px;line-height:18px;margin:2px 2px 12px">Early applicants get read first. Sent for new roles at or above your alert threshold (change it in Settings), and for every new role at your Growth Watchlist companies.</div>
 </td></tr></table>
 </td></tr></table>`;
   return { subject, html };

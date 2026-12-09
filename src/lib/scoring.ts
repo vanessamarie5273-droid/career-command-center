@@ -224,7 +224,9 @@ export function scoreJob(j: ScoreInput, now = new Date()): ScoreResult {
   if (family === "SDR_IC") { category = "EXCLUDED"; excludedReason = "Entry-level SDR/BDR role, below your level"; }
   const listedAt = j.postedAt ?? j.firstSeenAt;
   const age = listedAt ? Math.floor((now.getTime() - listedAt.getTime()) / 86400000) : null;
-  if (age != null && age > MAX_AGE_DAYS && category !== "EXCLUDED") {
+  // Too old is the only reason left when it applies, so the Growth Watchlist can still list such a role at its real score.
+  const agedOut = age != null && age > MAX_AGE_DAYS && category !== "EXCLUDED";
+  if (agedOut) {
     category = "EXCLUDED";
     excludedReason = `${j.postedAt ? "Posted" : "First found"} ${age} days ago, over the ${MAX_AGE_DAYS}-day limit`;
     reasons.push({ criterion: "momentum", delta: "-", text: excludedReason });
@@ -236,7 +238,7 @@ export function scoreJob(j: ScoreInput, now = new Date()): ScoreResult {
   // Tier 1 requires an excellent fit, not just a strong company
   if (tier === "TIER1" && FAMILY_FIT[family] < 0.85) tier = "TIER2";
   if (category !== "MAIN") tier = tier === "TIER1" ? "TIER2" : tier;
-  if (category === "EXCLUDED") { tier = "TIER3"; score = Math.min(score, 40); }
+  if (category === "EXCLUDED") { tier = "TIER3"; if (!agedOut) score = Math.min(score, 40); }
 
   return { score, breakdown: roundAll(b), reasons, confidence, tier, category, excludedReason, family, seniority };
 }

@@ -103,7 +103,7 @@ export default function JobsTable({ rows, compact = false, restorable = false }:
                       {(x.company.growthScore ?? 0) >= 85 && <span className="chip tone-good" title={`Growth potential ${x.company.growthScore}/100 (AI assessment)`}>Hypergrowth</span>}
                       {x.category === "STRETCH" && <span className="chip tone-progress">Stretch</span>}
                       {x.category === "RELOCATION" && <span className="chip tone-due" title="On-site or hybrid outside Arizona">Relocation</span>}
-                      <span>{x.excludedReason ?? x.sources.join(", ").toLowerCase().replace(/_/g, " ")}</span>
+                      {x.excludedReason && /-day limit$/.test(x.excludedReason) ? <span className="chip tone-due" title={x.excludedReason}>Still listed, {x.excludedReason.replace(/, over the .*$/, "").replace(/^Posted/, "posted").replace(/^First found/, "first found")}</span> : <span>{x.excludedReason ?? x.sources.join(", ").toLowerCase().replace(/_/g, " ")}</span>}
                     </div>
                   </td>
                   <td className="hidden whitespace-nowrap xl:table-cell"><Link href={`/companies/${x.company.id}`} className="inline-flex items-center gap-2 hover:underline"><Logo src={x.company.logoUrl} name={x.company.name} size={20} />{x.company.name}</Link></td>

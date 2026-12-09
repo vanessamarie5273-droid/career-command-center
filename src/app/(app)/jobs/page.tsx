@@ -10,6 +10,8 @@ import JobDrawer from "@/components/JobDrawer";
 import { capApplies, jobOrder, jobWhere, RANKINGS, type JobParams } from "@/lib/jobFilters";
 import { companyCap, PER_COMPANY, withinCap } from "@/lib/companyCap";
 import { FAMILY_LABEL } from "@/lib/roles";
+import { WATCHLIST_SLUGS } from "@/data/watchlist";
+import { MAX_AGE_DAYS } from "@/lib/scoring";
 import { CATEGORIES } from "@/data/companies";
 import { JOB_ROW_INCLUDE, toRow } from "@/lib/jobRows";
 import { feedHealth, feedVerdict, type FeedHealth } from "@/lib/feedHealth";
@@ -19,7 +21,7 @@ const PER = 50;
 
 // The views shown as tabs; the other rankings sit in the More views menu. "Best now" and "Best fit" rank the same
 // way (by score), so only Best fit is listed; old ?view=best links still work.
-const TAB_VIEWS = ["quals", "cash", "growth", "remote"];
+const TAB_VIEWS = ["watch", "quals", "cash", "growth", "remote"];
 const MENU_VIEWS = ["leadership", "ai", "equity"];
 const MORE_KEYS = ["tier", "company", "industry", "minComp", "posted", "fav"];
 
@@ -95,6 +97,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
       </form>
 
       {health && <FeedCheck h={health} short={total < 10} showAll={qs({ all: "1", page: "", job: "" })} run={lastRun} active={active} />}
+      {p.view === "watch" && <p className="mb-2 text-[13px] text-ink-3">Every open role at your {WATCHLIST_SLUGS.length} watchlist companies that is remote or in the Phoenix area, with no 3-per-company limit. It includes roles posted more than {MAX_AGE_DAYS} days ago that the company still lists. A new one emails you within the hour, whatever its score.</p>}
       {(cap && cap.hidden > 0) || p.all === "1" ? (
         <p className="mb-2 text-[13px] text-ink-3">{p.all === "1" ? <>Showing every role. <Link className="link" href={qs({ all: "", page: "", job: "" })}>Back to {PER_COMPANY} per company</Link></> : <>Showing up to {PER_COMPANY} per company. <Link className="link" href={qs({ all: "1", page: "", job: "" })}>Show {cap!.hidden} more</Link></>}</p>
       ) : null}
