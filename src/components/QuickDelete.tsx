@@ -32,11 +32,14 @@ export function useQuickDelete() {
     waiting.current.delete(id);
     setGone((s) => new Set(s).add(id));
     setPending((xs) => xs.filter((x) => x.id !== id));
-    const res = await fetch(`/api/applications/${id}?notFit=1`, { method: "DELETE", keepalive }).catch(() => null);
+    const call = () => fetch(`/api/applications/${id}?notFit=1`, { method: "DELETE", keepalive }).catch(() => null);
+    let res = await call();
     if (keepalive) return;
+    // A dropped connection (say, while the app restarts after a deploy) gets one more try; the delete is safe to repeat.
+    if (!res || res.status >= 502) { await new Promise((ok) => window.setTimeout(ok, 1500)); res = await call(); }
     if (res?.ok) { r.refresh(); return; }
     setGone((s) => { const n = new Set(s); n.delete(id); return n; });
-    setError(`Couldn’t delete “${w.t.title}”. ${(await res?.json().catch(() => null))?.error ?? "Try again."}`);
+    setError(`Couldn’t delete “${w.t.title}”. ${res ? ((await res.json().catch(() => null))?.error ?? "Try again.") : "The app didn’t answer. Check your connection and try again."}`);
   }, [r]);
 
   const remove = useCallback((t: DeleteTarget) => {

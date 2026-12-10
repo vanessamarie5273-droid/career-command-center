@@ -5,16 +5,18 @@ import { Logo, StagePill } from "@/components/ui";
 import AutoField from "@/components/AutoField";
 import DrawerKeys from "@/components/DrawerKeys";
 import { date, dateTime, STAGE_LABEL, stageChoices } from "@/lib/format";
+import { sanitize } from "@/lib/sanitize";
 
 /**
  * An application opened from the board or table, in a side panel: where it stands, what's next (editable here),
- * who's involved, and what happened lately. Kit, emails, prep and compensation stay on the full page.
+ * the job description (Dec 10: she reads it here before deciding, without opening the full record), who's involved, and
+ * what happened lately. Kit, emails, prep and compensation stay on the full page.
  */
 export default async function ApplicationDrawer({ id, closeHref }: { id: string; closeHref: string }) {
   const a = await prisma.application.findUnique({
     where: { id },
     include: {
-      company: true, job: { select: { id: true, applyUrl: true, location: true } },
+      company: true, job: { select: { id: true, applyUrl: true, location: true, description: true, descriptionText: true } },
       tasks: { where: { done: false }, orderBy: { dueAt: { sort: "asc", nulls: "last" } }, take: 4 },
       activities: { orderBy: { at: "desc" }, take: 5 }, stageHistory: { orderBy: { at: "desc" }, take: 5 },
     },
@@ -68,6 +70,14 @@ export default async function ApplicationDrawer({ id, closeHref }: { id: string;
               <AutoField endpoint={ep} field="priority" type="select" label="My priority" value={a.priority?.toString() ?? ""} options={[["", "—"], ["1", "1 · Highest"], ["2", "2"], ["3", "3"], ["4", "4"], ["5", "5 · Lowest"]]} refresh />
               <AutoField endpoint={ep} field="interviewAt" type="datetime" label="Next interview" value={a.interviewAt?.toISOString()} refresh />
             </div>
+          </Block>
+
+          <Block title="Job description" action={a.job?.applyUrl ? <a href={a.job.applyUrl} target="_blank" rel="noopener noreferrer" className="link text-[13px]">Posting ↗</a> : undefined}>
+            {a.job?.description
+              ? <div className="max-w-none text-[14px] leading-relaxed text-ink-2 [&_h1]:font-semibold [&_h1]:text-ink [&_h2]:mt-4 [&_h2]:font-semibold [&_h2]:text-ink [&_h3]:mt-3 [&_h3]:font-semibold [&_h3]:text-ink [&_li]:ml-5 [&_li]:list-disc [&_p]:my-2 [&_strong]:text-ink" dangerouslySetInnerHTML={{ __html: sanitize(a.job.description) }} />
+              : a.job?.descriptionText || a.jdSnapshot
+                ? <p className="whitespace-pre-wrap text-[14px] leading-relaxed text-ink-2">{a.job?.descriptionText || a.jdSnapshot}</p>
+                : <p className="text-[14px] text-ink-3">{a.job ? "No description captured for this posting yet. Open the posting to read it." : "This is a company-level pursuit with no posting."}</p>}
           </Block>
 
           <Block title="People" action={<Link href={`/network?company=co-${a.company.id}`} className="link text-[13px]">Everyone at {a.company.name} →</Link>}>
