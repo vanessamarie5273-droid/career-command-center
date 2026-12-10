@@ -49,11 +49,13 @@ export const PATCH = route<Ctx>("EDITOR", async (req, { params }, u) => {
  */
 export const DELETE = route<Ctx>("ADMIN", async (req, { params }, u) => {
   const { id } = await params;
-  const before = await prisma.application.findUniqueOrThrow({ where: { id } });
+  // Already gone (a second click, a retried request, another tab): that is what she asked for, so say so instead of failing.
+  const before = await prisma.application.findUnique({ where: { id } });
+  if (!before) return { ok: true, alreadyDeleted: true };
   const notFit = new URL(req.url).searchParams.get("notFit") === "1" && before.jobId;
   await prisma.$transaction([
     ...(notFit ? [prisma.job.updateMany({ where: { id: before.jobId!, dismissed: false }, data: { dismissed: true, dismissedAt: new Date(), dismissReason: "not_fit" } })] : []),
-    prisma.application.delete({ where: { id } }),
+    prisma.application.deleteMany({ where: { id } }),
   ]);
   await prisma.auditLog.create({ data: { userId: u.sub, entity: "Application", entityId: id, action: "delete", changes: JSON.parse(JSON.stringify(before)) } });
   return { ok: true };

@@ -28,6 +28,16 @@ describe("quick delete from Applications", () => {
     expect(await db.auditLog.count({ where: { entityId: app.id, action: "delete" } })).toBe(1);
   });
 
+  it("answers OK when the application is already gone, so a second click or a retried request is not an error", async () => {
+    const c = await makeCompany(db);
+    const app = await db.application.create({ data: { companyId: c.id, title: "Enterprise AE, SLED" } });
+    expect((await del(app.id, "?notFit=1")).status).toBe(200);
+    const again = await del(app.id, "?notFit=1");
+    expect(again.status).toBe(200);
+    expect(await again.json()).toMatchObject({ ok: true, alreadyDeleted: true });
+    expect(await db.auditLog.count({ where: { entityId: app.id, action: "delete" } })).toBe(1);
+  });
+
   it("keeps a posting already marked Duplicate as Duplicate", async () => {
     const c = await makeCompany(db);
     const job = await db.job.create({ data: { companyId: c.id, fingerprint: `qd-${Math.random()}`, title: "Strategic AE", applyUrl: "https://example.com/j/2", dismissed: true, dismissReason: "duplicate" } });
