@@ -109,3 +109,8 @@ input[type="range"], input[type="checkbox"], input[type="radio"] { accent-color:
   body, .min-h-screen { background: #fff !important; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+
+/* Quick delete's Undo bar shrinks over the undo window (QuickDelete.tsx). */
+@keyframes quick-undo { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+.quick-undo-bar { animation-name: quick-undo; animation-timing-function: linear; animation-fill-mode: forwards; }
+@media (prefers-reduced-motion: reduce) { .quick-undo-bar { animation: none; } }

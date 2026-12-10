@@ -43,10 +43,18 @@ export const PATCH = route<Ctx>("EDITOR", async (req, { params }, u) => {
   return prisma.application.findUniqueOrThrow({ where: { id } });
 });
 
-export const DELETE = route<Ctx>("ADMIN", async (_r, { params }, u) => {
+/**
+ * Deletes the record. `?notFit=1` (the Applications board and table's quick delete, Dec 10) also hides its posting from
+ * Discover as Not a fit, the way Ready to Apply's Delete does, so the role does not come back in the feed.
+ */
+export const DELETE = route<Ctx>("ADMIN", async (req, { params }, u) => {
   const { id } = await params;
   const before = await prisma.application.findUniqueOrThrow({ where: { id } });
-  await prisma.application.delete({ where: { id } });
+  const notFit = new URL(req.url).searchParams.get("notFit") === "1" && before.jobId;
+  await prisma.$transaction([
+    ...(notFit ? [prisma.job.updateMany({ where: { id: before.jobId!, dismissed: false }, data: { dismissed: true, dismissedAt: new Date(), dismissReason: "not_fit" } })] : []),
+    prisma.application.delete({ where: { id } }),
+  ]);
   await prisma.auditLog.create({ data: { userId: u.sub, entity: "Application", entityId: id, action: "delete", changes: JSON.parse(JSON.stringify(before)) } });
   return { ok: true };
 });

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import Logo from "./Logo";
+import { TrashButton, useQuickDelete } from "./QuickDelete";
 import { dropStage, LANE_CAP, subStage, type StageGroup } from "@/lib/stageGroups";
 import { LANE_FILL, LANE_TINT } from "@/lib/stageColors";
 
@@ -17,7 +18,7 @@ const short = (s: string) => new Date(s).toLocaleDateString("en-US", { month: "s
 /**
  * The Applications board: one lane per stage group, every lane the same width (empty ones say so; Nov 30 she disliked folded slim lanes), and long lanes cut
  * to the first few cards. Drag a card (or use its stage menu on a touch screen) to move it. Clicking a card opens it
- * in the side panel.
+ * in the side panel. The trash button or a right-click deletes it, with a few seconds to undo (Dec 10).
  */
 export default function Kanban({ groups, cards, options, menus = false }: { groups: StageGroup[]; cards: BoardCard[]; options: [string, string][]; menus?: boolean }) {
   const [items, setItems] = useState(cards);
@@ -33,6 +34,8 @@ export default function Kanban({ groups, cards, options, menus = false }: { grou
   const sp = useSearchParams();
   const path = usePathname();
   const cardHref = (id: string) => { const u = new URLSearchParams(sp.toString()); u.set("app", id); return `${path}?${u}`; };
+  const quick = useQuickDelete();
+  const target = (c: BoardCard) => ({ id: c.id, title: c.title, company: c.company, href: cardHref(c.id) });
   async function move(stage: string, id: string | null = drag) {
     setOver(null);
     if (!id) return;
@@ -44,20 +47,21 @@ export default function Kanban({ groups, cards, options, menus = false }: { grou
     setDrag(null);
   }
   const dragged = items.find((x) => x.id === drag);
+  const live = items.filter((x) => !quick.hidden.has(x.id));
   return (
     <>
       {error && <p role="alert" className="mb-3 rounded-ctl bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:flex xl:items-stretch">
         {groups.map((g) => {
-          const col = items.filter((c) => g.stages.includes(c.stage));
+          const col = live.filter((c) => g.stages.includes(c.stage));
           const shown = open.has(g.key) ? col : col.slice(0, LANE_CAP);
           const empty = !col.length;
-          const target = over === g.key;
+          const hover = over === g.key;
           const tint = LANE_TINT[g.key] ?? LANE_TINT.applied;
           return (
             <section key={g.key} aria-label={`${g.label}, ${col.length}`}
               onDragOver={(e) => { e.preventDefault(); if (over !== g.key) setOver(g.key); }} onDragLeave={() => setOver(null)} onDrop={() => dragged && move(dropStage(g, dragged.stage))}
-              className={`min-w-0 overflow-hidden rounded-card border transition ${tint.body} ${target ? "!border-brand-500 ring-2 ring-brand-500/40" : ""} xl:min-w-0 xl:flex-1 xl:basis-0`}>
+              className={`min-w-0 overflow-hidden rounded-card border transition ${tint.body} ${hover ? "!border-brand-500 ring-2 ring-brand-500/40" : ""} xl:min-w-0 xl:flex-1 xl:basis-0`}>
               <header title={g.hint} className={`flex min-h-[52px] items-center justify-between gap-2 px-3 py-2 text-white ${LANE_FILL[g.key] ?? LANE_FILL.applied}`}>
                 <h2 className="text-[14px] font-semibold leading-tight text-white">{g.label}</h2>
                 <span className="shrink-0 rounded-full bg-white/25 px-2 py-0.5 text-[12px] font-semibold tabular-nums text-white">{col.length}</span>
@@ -70,9 +74,12 @@ export default function Kanban({ groups, cards, options, menus = false }: { grou
                     const age = now ? days(c.inStageSince, now) : null;
                     const quiet = now ? days(c.lastActivity, now) : null;
                     return (
-                      <li key={c.id} draggable onDragStart={() => setDrag(c.id)} onDragEnd={() => { setDrag(null); setOver(null); }}
+                      <li key={c.id} draggable onContextMenu={quick.contextMenu(target(c))} onDragStart={() => setDrag(c.id)} onDragEnd={() => { setDrag(null); setOver(null); }}
                         className={`cursor-grab rounded-ctl border p-3 shadow-[0_1px_2px_rgba(26,20,70,0.06)] transition hover:border-brand-400 active:cursor-grabbing ${tint.card} ${drag === c.id ? "opacity-50" : ""}`}>
-                        <Link href={cardHref(c.id)} scroll={false} className="block text-[14px] font-semibold leading-snug text-ink hover:text-brand-700 hover:underline">{c.title}</Link>
+                        <div className="-mr-1.5 -mt-1 flex items-start gap-1">
+                          <Link href={cardHref(c.id)} scroll={false} className="mt-1 block min-w-0 flex-1 text-[14px] font-semibold leading-snug text-ink hover:text-brand-700 hover:underline">{c.title}</Link>
+                          <TrashButton label={`Delete ${c.title} at ${c.company}`} onClick={() => quick.remove(target(c))} />
+                        </div>
                         <div className="mt-1 flex items-center gap-1.5 text-[13px] text-ink-3">
                           <Logo src={c.logo} name={c.company} size={18} />
                           <span className="min-w-0 flex-1 truncate">{c.company}</span>
@@ -100,6 +107,7 @@ export default function Kanban({ groups, cards, options, menus = false }: { grou
           );
         })}
       </div>
+      {quick.ui}
     </>
   );
 }
