@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import Logo from "@/components/Logo";
 import AutoField from "@/components/AutoField";
+import { TrashButton, useQuickDelete } from "@/components/QuickDelete";
 import { stageChoices, date, STAGES, STAGE_LABEL } from "@/lib/format";
 import {
   type AppTableRow, type DateFilter, type Sort, type SortKey, type TableFilters, NO_FILTERS, matches, sortRows, activeFilterCount, daysSince, isOverdue,
@@ -17,9 +18,12 @@ const ctl = "input h-8 px-2 text-[13px] font-normal normal-case tracking-normal"
 /**
  * Applications with stage, next step and due date editable in place. Rows arrive in board order; with `filters` every
  * column gets a filter under its heading and the headings sort (Dec 1). `detailHref` holds `__APP__` where the id goes,
- * so the role opens in the Applications side panel instead of its full page.
+ * so the role opens in the Applications side panel instead of its full page. With `deletable` each row has a trash button
+ * and a right-click menu, with a few seconds to undo (Dec 10).
  */
-export default function ApplicationsTable({ rows, detailHref, filters: filterable, storageKey }: { rows: AppTableRow[]; detailHref?: string; filters?: boolean; storageKey?: string }) {
+export default function ApplicationsTable({ rows: all, detailHref, filters: filterable, storageKey, deletable }: { rows: AppTableRow[]; detailHref?: string; filters?: boolean; storageKey?: string; deletable?: boolean }) {
+  const quick = useQuickDelete();
+  const rows = useMemo(() => all.filter((r) => !quick.hidden.has(r.id)), [all, quick.hidden]);
   const [f, setF] = useState<TableFilters>(NO_FILTERS);
   const [sort, setSort] = useState<Sort>({ key: "", dir: "asc" });
   const [now, setNow] = useState(() => Date.now());
@@ -86,6 +90,7 @@ export default function ApplicationsTable({ rows, detailHref, filters: filterabl
             {head("interview", "Interview", "hidden 2xl:table-cell")}
             {head("resume", "Resume", "hidden 2xl:table-cell")}
             <th className="hidden sm:table-cell">Posting</th>
+            {deletable && <th className="w-10"><span className="sr-only">Delete</span></th>}
           </tr>
           {filterable && (
             <tr>
@@ -98,19 +103,20 @@ export default function ApplicationsTable({ rows, detailHref, filters: filterabl
               <th className={`${fth} hidden 2xl:table-cell`}>{pick("Filter by interview", f.interview, (v) => set("interview", v), INTERVIEW_PRESETS)}</th>
               <th className={`${fth} hidden 2xl:table-cell`}>{pick("Filter by resume", f.resume, (v) => set("resume", v), [["", "Any"], ...resumes.map((r) => [r, r] as [string, string]), ["none", "None"]])}</th>
               <th className={`${fth} hidden sm:table-cell`}>{pick("Filter by posting", f.posting, (v) => set("posting", v), POSTING_PRESETS)}</th>
+              {deletable && <th className={fth} />}
             </tr>
           )}
         </thead>
         <tbody>
           {shown.length === 0 && (
-            <tr><td colSpan={9} className="py-6 text-center text-[14px] text-ink-2">No application matches these filters. <button type="button" className="link font-semibold" onClick={() => setF(NO_FILTERS)}>Clear filters</button></td></tr>
+            <tr><td colSpan={deletable ? 10 : 9} className="py-6 text-center text-[14px] text-ink-2">No application matches these filters. <button type="button" className="link font-semibold" onClick={() => setF(NO_FILTERS)}>Clear filters</button></td></tr>
           )}
           {shown.map((a) => {
             const ep = `/api/applications/${a.id}`;
             const overdue = isOverdue(a.due, now);
             const idle = daysSince(a.lastActivity, now);
             return (
-              <tr key={a.id}>
+              <tr key={a.id} onContextMenu={deletable ? quick.contextMenu({ id: a.id, title: a.title, company: a.company, href: href(a.id) }) : undefined}>
                 <td className="min-w-[140px] sm:min-w-[180px]">
                   <Link href={href(a.id)} scroll={!detailHref} className="inline-flex items-center gap-2 font-semibold text-ink hover:text-brand-700 hover:underline"><Logo src={a.logo} name={a.company} size={20} />{a.title}</Link>
                   <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[13px] text-ink-3">{a.company}{a.priority != null && <span className={`chip ${a.priority <= 2 ? "tone-bad" : "tone-closed"}`} title="Your priority, 1 is highest">P{a.priority}</span>}</div>
@@ -126,11 +132,13 @@ export default function ApplicationsTable({ rows, detailHref, filters: filterabl
                 <td className="hidden whitespace-nowrap text-[13px] 2xl:table-cell">{a.interviewAt ? date(a.interviewAt) : "—"}</td>
                 <td className="hidden text-[13px] 2xl:table-cell">{a.resume ?? "—"}</td>
                 <td className="hidden sm:table-cell">{a.posting ? <a href={a.posting} target="_blank" rel="noopener noreferrer" className="link text-[13px]">Posting ↗</a> : <span className="text-[13px] text-ink-3">No posting</span>}</td>
+                {deletable && <td className="w-10 !px-1 text-center"><TrashButton label={`Delete ${a.title} at ${a.company}`} onClick={() => quick.remove({ id: a.id, title: a.title, company: a.company, href: href(a.id) })} /></td>}
               </tr>
             );
           })}
         </tbody>
       </table>
+      {quick.ui}
     </div>
   );
 }

@@ -81,7 +81,7 @@ export default async function Applications({ searchParams }: { searchParams: Pro
             inStageSince: (a.stageHistory[0]?.at ?? a.appliedAt ?? a.createdAt).toISOString(), lastActivity: a.updatedAt.toISOString(), interviewAt: a.interviewAt?.toISOString() ?? null,
           }))} />
       ) : (
-        <div className="card overflow-hidden"><ApplicationsTable rows={apps.map(toTableRow)} detailHref={qs({ app: "__APP__" })} filters storageKey={`apps-table:${closed ? "closed" : "open"}`} /></div>
+        <div className="card overflow-hidden"><ApplicationsTable rows={apps.map(toTableRow)} detailHref={qs({ app: "__APP__" })} filters deletable storageKey={`apps-table:${closed ? "closed" : "open"}`} /></div>
       )}
       {closed && <p className="mt-3 text-[13px] text-ink-3">{STAGE_LABEL.ACCEPTED} is only reachable from {STAGE_LABEL.OFFER}. Move a card back to an open stage from its stage menu.</p>}
       {p.app && <ApplicationDrawer id={p.app} closeHref={qs({ app: "" })} />}
